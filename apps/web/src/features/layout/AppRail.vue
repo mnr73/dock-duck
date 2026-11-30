@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Component } from "vue";
+import { type Component, computed } from "vue";
 
 import {
   IconContext,
@@ -12,6 +12,8 @@ import {
 
 import BrandMark from "@/components/ui/BrandMark.vue";
 
+import { useWorkspacesStore } from "@/stores/workspaces";
+
 interface RailItem {
   to: string;
   label: string;
@@ -20,13 +22,25 @@ interface RailItem {
   match?: string[];
 }
 
-const items: RailItem[] = [
-  { to: "/", label: "Projects", icon: IconProjects, match: ["/projects"] },
-  { to: "/contexts", label: "Docker contexts", icon: IconContext },
-  { to: "/roots", label: "Project roots", icon: IconFolder },
-  { to: "/ports", label: "Ports", icon: IconPorts },
-  { to: "/registries", label: "Registries", icon: IconRegistry },
-];
+const workspaces = useWorkspacesStore();
+
+const ITEMS: Record<"docker" | "packages", RailItem[]> = {
+  docker: [
+    { to: "/", label: "Projects", icon: IconProjects, match: ["/projects"] },
+    { to: "/contexts", label: "Docker contexts", icon: IconContext },
+    { to: "/roots", label: "Project roots", icon: IconFolder },
+    { to: "/ports", label: "Ports", icon: IconPorts },
+    { to: "/registries", label: "Registries", icon: IconRegistry },
+  ],
+  packages: [
+    { to: "/packages", label: "Repositories", icon: IconProjects },
+    { to: "/roots", label: "Project roots", icon: IconFolder },
+  ],
+};
+
+const items = computed(() =>
+  workspaces.currentId === "packages" ? ITEMS.packages : ITEMS.docker,
+);
 </script>
 
 <template>

@@ -28,8 +28,15 @@ export interface Shortcuts {
  *   Ctrl/Cmd+K   command palette        ?        this list
  *   g then p/o/r/s   Projects / pOrts / Registries / Settings  (like GitHub)
  *   [            collapse or expand the sidebar
+ *   /            search the sidebar
  */
-export function useShortcuts(toggleSidebar: () => void): Shortcuts {
+export interface ShortcutActions {
+    toggleSidebar: () => void;
+    /** focus the sidebar search box */
+    focusSearch: () => void;
+}
+
+export function useShortcuts(actions: ShortcutActions): Shortcuts {
     const router = useRouter();
     const palette = ref(false);
     const help = ref(false);
@@ -70,7 +77,10 @@ export function useShortcuts(toggleSidebar: () => void): Shortcuts {
             help.value = true;
         } else if (e.key === "[") {
             e.preventDefault();
-            toggleSidebar();
+            actions.toggleSidebar();
+        } else if (e.key === "/") {
+            e.preventDefault();
+            actions.focusSearch();
         }
     });
 

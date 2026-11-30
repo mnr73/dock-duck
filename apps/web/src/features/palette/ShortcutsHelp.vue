@@ -10,6 +10,7 @@ const groups: { title: string; rows: [string[], string][] }[] = [
       [["Ctrl", "K"], "Command palette"],
       [["?"], "This list"],
       [["["], "Collapse or expand the sidebar"],
+      [["/"], "Search projects and services"],
       [["g", "p"], "Go to Projects"],
       [["g", "o"], "Go to Ports"],
       [["g", "r"], "Go to Registries"],

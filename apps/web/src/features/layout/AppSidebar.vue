@@ -9,12 +9,18 @@ import IconBtn from "@/components/ui/IconBtn.vue";
 import Spinner from "@/components/ui/Spinner.vue";
 
 import { useProjectsStore } from "@/stores/projects";
+import { useSearchStore } from "@/stores/search";
 import { useUiStore } from "@/stores/ui";
+import { useWorkspacesStore } from "@/stores/workspaces";
 
 import ProjectTree from "./ProjectTree.vue";
+import SidebarSearch from "./SidebarSearch.vue";
 
 const projects = useProjectsStore();
 const ui = useUiStore();
+const search = useSearchStore();
+const workspaces = useWorkspacesStore();
+const searching = computed(() => search.query.trim().length > 0);
 
 const lastScan = computed(() => projects.lastScan ?? new Date());
 const ago = useTimeAgo(lastScan);
@@ -23,12 +29,21 @@ const ago = useTimeAgo(lastScan);
 <template>
   <aside
     class="flex w-[284px] shrink-0 flex-col border-r border-line bg-sidebar"
-    aria-label="Projects"
+    :aria-label="
+      workspaces.currentId === 'packages' ? 'Repositories' : 'Projects'
+    "
   >
     <div
       class="flex h-11 shrink-0 items-center justify-between border-b border-line pr-2.5 pl-4"
     >
-      <span class="font-semibold tracking-tight">Projects</span>
+      <span class="font-semibold tracking-tight"
+        >{{ workspaces.currentId === "packages" ? "Repositories" : "Projects" }}
+        <span
+          v-if="workspaces.currentId === 'docker' && projects.loaded"
+          class="font-mono text-[11px] font-normal text-muted"
+          >{{ projects.projects.length }}</span
+        ></span
+      >
       <span class="flex gap-0.5">
         <IconBtn
           label="Rescan roots"
@@ -57,7 +72,17 @@ const ago = useTimeAgo(lastScan);
       </span>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto">
+    <template v-if="workspaces.currentId === 'docker'">
+      <SidebarSearch />
+    </template>
+
+    <div
+      v-if="workspaces.currentId === 'packages'"
+      class="min-h-0 flex-1 overflow-y-auto p-4 text-[12px] text-muted"
+    >
+      Repositories and their scripts will be listed here.
+    </div>
+    <div v-else-if="!searching" class="min-h-0 flex-1 overflow-y-auto">
       <p
         v-if="projects.error"
         class="m-3 rounded-md border border-danger-line bg-danger-bg p-2 text-[12px] text-err-fg"

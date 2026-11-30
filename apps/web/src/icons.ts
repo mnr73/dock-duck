@@ -70,6 +70,10 @@ export { default as IconSettings } from "~icons/lucide/settings";
 export { default as IconService } from "~icons/lucide/box";
 /** A running container instance */
 export { default as IconContainer } from "~icons/lucide/container";
+/** Packages workspace: repositories and their scripts */
+export { default as IconPackages } from "~icons/lucide/package";
+/** Databases workspace (not built yet) */
+export { default as IconDatabases } from "~icons/lucide/database";
 
 /* ------------------------------- Theme ------------------------------------ */
 export { default as IconThemeLight } from "~icons/lucide/sun";

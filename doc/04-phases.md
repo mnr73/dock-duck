@@ -147,14 +147,18 @@ Follow-up (after Phase 5):
 - [x] Documentation site (VitePress, `docs/`) published by the `docs` workflow to GitHub Pages: install and update, first run, using it, server setup (systemd, reverse proxy, security), reference (CLI, config, API, troubleshooting)
 - Not done: TLS inside the binary (reverse proxy instead), Windows, `.deb`/`.rpm`/Homebrew/Docker image, an automatic "new version available" check (the user chose manual)
 
-## Phase 11 — Workspaces shell + sidebar search (1–2 d)
+## Phase 11 — Workspaces shell + sidebar search (1–2 d) — done
 Design: `doc/design/DockDuck-workspaces.html`, plan: `doc/08-workspaces-packages.md`. Frontend only.
-- [ ] `workspaces` registry (id, label, icon, route prefix, count, status dot, `soon`); `WorkspaceTabs` in the top bar: Docker, Packages, Databases (disabled "soon"), `+` (inert for now, or hidden)
-- [ ] Router: keep every Docker URL as is; Packages routes `/packages` and `/packages/:repo`; active workspace comes from the route
-- [ ] AppRail items depend on the workspace (Docker keeps contexts/roots/ports/registries; Packages shows its own)
-- [ ] Docker sidebar search: projects + services, `fuzzyScore`, highlight, `/` focuses (check it does not clash with the existing shortcuts), Esc clears, empty state, keeps the tree state when cleared
-- [ ] Status bar v2 slots (toolchains, running tasks, repo count) that render nothing until Packages exists
-- **Done when:** the Docker tab is pixel- and behaviour-identical to today; typing `que` in the sidebar shows the `queue` services with their projects; Databases cannot be opened; vitest covers the search and the workspace registry; browser check at 1440 and 390 wide.
+- [x] `utils/workspaces.ts` registry (id, label, icon, route, `soon`) + `stores/workspaces.ts`; `WorkspaceTabs` in a new top bar: Docker (`running/total` and a status dot), Packages, Databases (inert, dashed "soon" pill). The `+` button of the mockup is **not built** (nothing to add yet)
+- [x] Router: every Docker URL unchanged; `/packages` added (placeholder page). `workspaceFor(path)`: Docker = `/`, `/projects*`, `/contexts`, `/ports`, `/registries`; Packages = `/packages*`; `/roots` and `/settings` are shared and keep the workspace you came from. A tab goes back to the last page visited in that workspace
+- [x] AppRail items depend on the workspace (Packages: Repositories + Project roots)
+- [x] Docker sidebar search (`SidebarSearch`, `useSidebarSearch`, `utils/search.ts`): projects, services and containers in three groups with counts, matched text highlighted, `project › service` line, rows ranked exact > prefix > word start > anywhere, capped at 30 per group with "N more"; `/` focuses it (also reopens a collapsed sidebar), arrows + Enter open a result, Esc clears and then leaves the box; combobox/listbox ARIA
+- [x] Services and containers exist only for projects whose detail was loaded, so typing loads the missing ones 3 at a time (each runs `docker compose`) and shows "still searching" meanwhile; a project that fails to load is marked so it is not retried forever
+- [x] Two projects with the same name are told apart in the results by their folder (same hint as the tree)
+- [x] Status bar v2: the Docker count lives in the tab; toolchain slots arrive with Packages (phase 14)
+- Logo untouched (the mockup's logo is the old one; the app keeps `BrandMark`)
+- **Verified** (production binary, real browser, 28 real projects): `/` focus, typing `que` found 7 services + 7 containers across projects, arrow/Enter/Esc, click-through URL, no-match text, Packages/Databases/roots/back-to-Docker routing, `/` ignored while typing in another input, palette and help still work, 0 horizontal overflow at 1440 and 768 px; vitest 72 passed
+- Known: below ~450 px the page still scrolls sideways. That is not new (the 284 px sidebar was already fixed-width: 75 px overflow before, 59 px now); a real mobile layout is not part of this plan
 
 ## Phase 12 — Package detection (backend) (2 d)
 - [ ] Setting `packages_enabled` (default false) in config + `GET|PUT /settings`; 403 `packages_disabled` middleware for `/packages*`

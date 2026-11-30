@@ -12,6 +12,7 @@ import { useLiveEvents } from "@/composables/useLiveEvents";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { useContextsStore } from "@/stores/contexts";
 import { useProjectsStore } from "@/stores/projects";
+import { useSearchStore } from "@/stores/search";
 import { useSystemStore } from "@/stores/system";
 import { useUiStore } from "@/stores/ui";
 
@@ -19,15 +20,21 @@ import AppRail from "./AppRail.vue";
 import AppSidebar from "./AppSidebar.vue";
 import DockerBanner from "./DockerBanner.vue";
 import StatusBar from "./StatusBar.vue";
+import WorkspaceTabs from "./WorkspaceTabs.vue";
 
 const ui = useUiStore();
 const system = useSystemStore();
 const contexts = useContextsStore();
 const projects = useProjectsStore();
 const { live } = useLiveEvents();
-const { palette, help } = useShortcuts(
-  () => (ui.sidebarCollapsed = !ui.sidebarCollapsed),
-);
+const search = useSearchStore();
+const { palette, help } = useShortcuts({
+  toggleSidebar: () => (ui.sidebarCollapsed = !ui.sidebarCollapsed),
+  focusSearch: () => {
+    ui.sidebarCollapsed = false;
+    search.requestFocus();
+  },
+});
 
 onMounted(async () => {
   await Promise.all([system.load(), contexts.load()]);
@@ -48,6 +55,7 @@ watch(
 
 <template>
   <div class="flex h-full flex-col">
+    <WorkspaceTabs @open-palette="palette = true" />
     <div class="flex min-h-0 flex-1">
       <AppRail />
       <AppSidebar v-if="!ui.sidebarCollapsed" />
