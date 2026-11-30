@@ -18,7 +18,7 @@ Changes save as you make them.
 
 | Keys | Action |
 |---|---|
-| `Ctrl/Cmd + K` | Command palette: pages, projects, the open project's tabs and safe actions |
+| `Alt + K` | Command palette: pages, projects, the open project's tabs and safe actions |
 | `?` | Show the shortcut list |
 | `[` | Collapse or expand the sidebar |
 | `g` then `p` / `o` / `r` / `s` | Projects / Ports / Registries / Settings |

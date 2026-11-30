@@ -40,10 +40,10 @@ const ctx = computed(() => contexts.selected);
     <button
       type="button"
       class="ml-auto flex h-5 items-center gap-1.5 rounded px-1.5 text-dim hover:bg-hover hover:text-fg"
-      title="Command palette (Ctrl+K)"
+      title="Command palette (Alt+K)"
       @click="$emit('open-palette')"
     >
-      <kbd class="font-mono text-[10.5px]">Ctrl K</kbd> commands
+      <kbd class="font-mono text-[10.5px]">Alt K</kbd> commands
     </button>
     <span
       class="flex items-center gap-1.5"

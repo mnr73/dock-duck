@@ -7,7 +7,7 @@ const groups: { title: string; rows: [string[], string][] }[] = [
   {
     title: "Anywhere",
     rows: [
-      [["Ctrl", "K"], "Command palette"],
+      [["Alt", "K"], "Command palette"],
       [["?"], "This list"],
       [["["], "Collapse or expand the sidebar"],
       [["/"], "Search projects and services"],

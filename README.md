@@ -32,7 +32,7 @@ On a server, add `--service` to install a systemd unit, and see [running it on a
 - Live logs with search, filters and download; a PTY terminal (arrow keys, `vi`, resize) as the container user, root, UID 1000 or any user; sessions survive a reload
 - Compose and `.env` editors with validation, atomic saves and backups; `.env` secrets hidden until revealed
 - `docker login` / `logout` without secrets in process lists or logs
-- Command palette (`Ctrl+K`), settings, light and dark themes, accent colour
+- Command palette (`Alt+K`), settings, light and dark themes, accent colour
 - Login with a password, CSRF protection, brute-force lock, signed-out sessions close their terminals
 
 ## Build from source

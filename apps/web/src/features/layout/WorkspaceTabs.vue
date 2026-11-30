@@ -72,13 +72,13 @@ defineEmits<{ "open-palette": [] }>();
       <button
         type="button"
         class="flex h-8 items-center gap-2 rounded-md border border-line bg-sidebar pr-1.5 pl-3 text-[13px] text-muted hover:text-fg"
-        title="Command palette (Ctrl+K)"
+        title="Command palette (Alt+K)"
         @click="$emit('open-palette')"
       >
         <span class="hidden sm:inline">Run a command</span>
         <kbd
           class="rounded border border-line-strong px-1 font-mono text-[11.5px]"
-          >Ctrl K</kbd
+          >Alt K</kbd
         >
       </button>
     </div>

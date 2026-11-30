@@ -15,21 +15,45 @@ export function isTyping(e: KeyboardEvent): boolean {
     );
 }
 
+function inTerminal(e: KeyboardEvent): boolean {
+    return e.target instanceof HTMLElement && !!e.target.closest(".xterm");
+}
+
 export interface Shortcuts {
     palette: Ref<boolean>;
     help: Ref<boolean>;
 }
 
 /**
- * App-wide shortcuts. Ctrl/Cmd+K works everywhere (it is not a printable key a
- * terminal needs), but single keys never fire while typing and never with a
- * modifier, so they cannot swallow input.
+ * App-wide shortcuts. The palette key is Alt+K (not Ctrl+K: browsers use that to
+ * focus their search bar, and in a shell it kills the rest of the line). Single
+ * keys never fire while typing and never with a modifier, so they cannot swallow
+ * input.
  *
- *   Ctrl/Cmd+K   command palette        ?        this list
+ *   Alt+K        command palette        ?        this list
  *   g then p/o/r/s   Projects / pOrts / Registries / Settings  (like GitHub)
  *   [            collapse or expand the sidebar
  *   /            search the sidebar
  */
+/** How the palette shortcut is written in the UI. */
+export const PALETTE_KEYS = ["Alt", "K"] as const;
+
+/**
+ * Alt+K, read from the physical key (`code`), not the typed letter: on a Persian or
+ * other non-Latin layout the key prints a different character, and on macOS Option+K
+ * prints one too. Ctrl, Cmd and Shift must be up so it never shadows another combo.
+ */
+export function isPaletteShortcut(
+    e: Pick<
+        KeyboardEvent,
+        "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "code"
+    >,
+): boolean {
+    return (
+        e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyK"
+    );
+}
+
 export interface ShortcutActions {
     toggleSidebar: () => void;
     /** focus the sidebar search box */
@@ -43,11 +67,8 @@ export function useShortcuts(actions: ShortcutActions): Shortcuts {
     let pendingG = 0;
 
     useEventListener(window, "keydown", (e: KeyboardEvent) => {
-        if (
-            (e.ctrlKey || e.metaKey) &&
-            !e.altKey &&
-            e.key.toLowerCase() === "k"
-        ) {
+        // the terminal owns the keyboard: Alt+K is a real key for the programs in it
+        if (isPaletteShortcut(e) && !inTerminal(e)) {
             e.preventDefault();
             help.value = false;
             palette.value = !palette.value;
