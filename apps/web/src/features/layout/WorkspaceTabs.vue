@@ -11,15 +11,15 @@ defineEmits<{ "open-palette": [] }>();
 
 <template>
   <header
-    class="flex h-10 shrink-0 items-stretch gap-0.5 border-b border-line bg-rail px-2.5 text-[12.5px]"
+    class="flex h-12 shrink-0 items-stretch gap-0.5 border-b border-line bg-rail px-3 text-[14px]"
   >
     <RouterLink
       to="/"
       aria-label="DockDuck, home"
       class="mr-1.5 flex shrink-0 items-center gap-2 border-r border-line pr-3.5 text-fg"
     >
-      <BrandMark class="size-[22px]" />
-      <span class="text-[13.5px] font-bold tracking-[-0.02em]"
+      <BrandMark class="size-8" />
+      <span class="text-[17px] font-bold tracking-[-0.02em]"
         >dock<span class="text-accent-text">duck</span></span
       >
     </RouterLink>
@@ -33,10 +33,10 @@ defineEmits<{ "open-palette": [] }>();
           title="Coming soon"
           class="flex cursor-default items-center gap-2 px-3 whitespace-nowrap text-dim"
         >
-          <component :is="t.icon" class="size-3.5" />
+          <component :is="t.icon" class="size-4" />
           {{ t.label }}
           <span
-            class="rounded border border-dashed border-line-strong px-1.5 text-[10px]"
+            class="rounded border border-dashed border-line-strong px-1.5 text-[11px]"
             >soon</span
           >
         </span>
@@ -51,11 +51,11 @@ defineEmits<{ "open-palette": [] }>();
               : 'text-muted hover:text-fg'
           "
         >
-          <component :is="t.icon" class="size-3.5" />
+          <component :is="t.icon" class="size-4" />
           {{ t.label }}
           <span
             v-if="t.count"
-            class="rounded bg-raised px-1.5 font-mono text-[10.5px] font-normal text-muted"
+            class="rounded bg-raised px-1.5 font-mono text-[12px] font-normal text-muted"
             >{{ t.count }}</span
           >
           <StatusDot v-if="t.tone" :tone="t.tone" size="xs" :title="t.note" />
@@ -71,13 +71,13 @@ defineEmits<{ "open-palette": [] }>();
     <div class="ml-auto flex shrink-0 items-center pl-2">
       <button
         type="button"
-        class="flex h-[26px] items-center gap-2 rounded-md border border-line bg-sidebar pr-1.5 pl-2.5 text-[12px] text-muted hover:text-fg"
+        class="flex h-8 items-center gap-2 rounded-md border border-line bg-sidebar pr-1.5 pl-3 text-[13px] text-muted hover:text-fg"
         title="Command palette (Ctrl+K)"
         @click="$emit('open-palette')"
       >
         <span class="hidden sm:inline">Run a command</span>
         <kbd
-          class="rounded border border-line-strong px-1 font-mono text-[10.5px]"
+          class="rounded border border-line-strong px-1 font-mono text-[11.5px]"
           >Ctrl K</kbd
         >
       </button>
