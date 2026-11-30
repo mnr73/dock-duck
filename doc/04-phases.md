@@ -147,5 +147,45 @@ Follow-up (after Phase 5):
 - [x] Documentation site (VitePress, `docs/`) published by the `docs` workflow to GitHub Pages: install and update, first run, using it, server setup (systemd, reverse proxy, security), reference (CLI, config, API, troubleshooting)
 - Not done: TLS inside the binary (reverse proxy instead), Windows, `.deb`/`.rpm`/Homebrew/Docker image, an automatic "new version available" check (the user chose manual)
 
+## Phase 11 — Workspaces shell + sidebar search (1–2 d)
+Design: `doc/design/DockDuck-workspaces.html`, plan: `doc/08-workspaces-packages.md`. Frontend only.
+- [ ] `workspaces` registry (id, label, icon, route prefix, count, status dot, `soon`); `WorkspaceTabs` in the top bar: Docker, Packages, Databases (disabled "soon"), `+` (inert for now, or hidden)
+- [ ] Router: keep every Docker URL as is; Packages routes `/packages` and `/packages/:repo`; active workspace comes from the route
+- [ ] AppRail items depend on the workspace (Docker keeps contexts/roots/ports/registries; Packages shows its own)
+- [ ] Docker sidebar search: projects + services, `fuzzyScore`, highlight, `/` focuses (check it does not clash with the existing shortcuts), Esc clears, empty state, keeps the tree state when cleared
+- [ ] Status bar v2 slots (toolchains, running tasks, repo count) that render nothing until Packages exists
+- **Done when:** the Docker tab is pixel- and behaviour-identical to today; typing `que` in the sidebar shows the `queue` services with their projects; Databases cannot be opened; vitest covers the search and the workspace registry; browser check at 1440 and 390 wide.
+
+## Phase 12 — Package detection (backend) (2 d)
+- [ ] Setting `packages_enabled` (default false) in config + `GET|PUT /settings`; 403 `packages_disabled` middleware for `/packages*`
+- [ ] `internal/packages`: scan roots (depth from settings), repo = nearest `.git`, package roots inside, detectors for Node/PHP/Laravel/Python/Flutter/Rust/Go/Make as in `doc/08`, package-manager detection, script lists, Make target parser
+- [ ] Toolchain versions with cache and timeout; "not installed" is data, not an error
+- [ ] `GET /packages`, `POST /packages/rescan`, `GET /packages/{repo}`; ids derived on the server
+- [ ] Fixture repos in tests (one per tool, a monorepo, a broken `package.json`, a huge Makefile) + a real run on `~/prj`
+- **Done when:** `curl /api/v1/packages` on this machine lists the repos with the counts from `doc/08`; disabled mode answers 403; no external command other than `<tool> --version` runs during a scan (proved by a test that fails on any other exec).
+
+## Phase 13 — Script runner (backend) (2–3 d)
+- [ ] Host spawner on the terminal manager (`kind=script`, repo/tool/script in `Meta`); argv derived from detection and fixed templates only
+- [ ] Spike first: PATH under systemd + nvm-style managers; process-group stop (INT → TERM → KILL) with no orphans
+- [ ] `run`, `stop`, `install` endpoints; one running instance per script; limits shared with terminals
+- [ ] Events: running scripts feed the status bar count and the tab dot
+- [ ] Tests: injection attempts (script names with `;`, `$()`, `..`, a script that does not exist), stop kills the tree, exit code reported, replay after reconnect
+- **Done when:** from curl, `pnpm dev` of a real repo starts, serves, and `stop` leaves no child process (pgrep before/after pasted in the notes); the same for `php artisan queue:work` and `cargo run`.
+
+## Phase 14 — Packages UI (2–3 d)
+- [ ] Sidebar: repositories tree grouped by root, tool chips with counts, running badge, search across repos and scripts (grouped results, highlight, `project › tool`, Run/Stop on rows)
+- [ ] Main: header (name, path, git branch), detection chips, **Scripts** list per tool (name, exact command, last result, Run/Stop), Install button, output tabs with `TerminalView`, exit state, stop confirmation for long runners
+- [ ] "Not installed" and "no scripts" states; disabled-feature screen with the Settings link
+- [ ] Status bar v2 filled in
+- **Done when:** in a real browser, `dev` of a Node repo runs, shows colour output, survives a reload, and Stop ends it; the sidebar search finds a script by name; screenshots compared with the design boards 02 and 03 by computed styles, not by eye.
+
+## Phase 15 — Settings, docs, release v0.2.0 (1 d)
+- [ ] Settings → Packages: the switch with a plain warning, scan depth shared, list of detected toolchains
+- [ ] Docs site: Packages guide, security note (runs on the host as the DockDuck user), `doc/05-api.md`, `docs/reference`, the AI skill (`skills/dock-duck`)
+- [ ] Full gate, production-binary audit of the new endpoints (401 without login, 403 when disabled, CSRF), release `v0.2.0`
+- **Done when:** a fresh install updated from v0.1.x through Settings → Updates shows the new tabs.
+
 ## Later / ideas
 Multi-host agent mode, image/volume/network pages, compose templates, project groups/tags, notifications on unhealthy, Podman support.
+
+Packages follow-ups: Dependencies / Outdated / Env tabs, run target `docker › app`, Open in editor, Terminal here. Databases workspace (the tab exists as "soon").
