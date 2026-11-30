@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandMark from "@/components/ui/BrandMark.vue";
 import StatusDot from "@/components/ui/StatusDot.vue";
 
 import { useWorkspacesStore } from "@/stores/workspaces";
@@ -12,6 +13,16 @@ defineEmits<{ "open-palette": [] }>();
   <header
     class="flex h-10 shrink-0 items-stretch gap-0.5 border-b border-line bg-rail px-2.5 text-[12.5px]"
   >
+    <RouterLink
+      to="/"
+      aria-label="DockDuck, home"
+      class="mr-1.5 flex shrink-0 items-center gap-2 border-r border-line pr-3.5 text-fg"
+    >
+      <BrandMark class="size-[22px]" />
+      <span class="text-[13.5px] font-bold tracking-[-0.02em]"
+        >dock<span class="text-accent-text">duck</span></span
+      >
+    </RouterLink>
     <nav
       aria-label="Workspaces"
       class="flex min-w-0 items-stretch gap-0.5 overflow-x-auto"

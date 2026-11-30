@@ -156,7 +156,7 @@ Design: `doc/design/DockDuck-workspaces.html`, plan: `doc/08-workspaces-packages
 - [x] Services and containers exist only for projects whose detail was loaded, so typing loads the missing ones 3 at a time (each runs `docker compose`) and shows "still searching" meanwhile; a project that fails to load is marked so it is not retried forever
 - [x] Two projects with the same name are told apart in the results by their folder (same hint as the tree)
 - [x] Status bar v2: the Docker count lives in the tab; toolchain slots arrive with Packages (phase 14)
-- Logo untouched (the mockup's logo is the old one; the app keeps `BrandMark`)
+- Logo: the mockup's logo is the OLD one, so the app keeps `BrandMark` (the user's duck, recoloured by the accent). It moved from the left rail to the start of the top bar, followed by the wordmark `dock` + `duck` (`duck` in the accent text colour), as in the mockup; both follow the accent choice (checked by switching Amber to Sky)
 - **Verified** (production binary, real browser, 28 real projects): `/` focus, typing `que` found 7 services + 7 containers across projects, arrow/Enter/Esc, click-through URL, no-match text, Packages/Databases/roots/back-to-Docker routing, `/` ignored while typing in another input, palette and help still work, 0 horizontal overflow at 1440 and 768 px; vitest 72 passed
 - Known: below ~450 px the page still scrolls sideways. That is not new (the 284 px sidebar was already fixed-width: 75 px overflow before, 59 px now); a real mobile layout is not part of this plan
 
