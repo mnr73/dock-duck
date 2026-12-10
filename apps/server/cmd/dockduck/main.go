@@ -20,6 +20,7 @@ import (
 	"dockduck/internal/dockercli"
 	"dockduck/internal/events"
 	"dockduck/internal/jobs"
+	"dockduck/internal/packages"
 	"dockduck/internal/ports"
 	"dockduck/internal/projects"
 	"dockduck/internal/registries"
@@ -106,6 +107,7 @@ func run(addr, cfgPath string) error {
 			Jobs:       jobs.New(docker),
 			Events:     events.New(docker),
 			Ports:      &ports.Service{Docker: docker},
+			Packages:   &packages.Service{Store: store},
 			Streamer:   docker,
 			Stdin:      docker,
 			Runner:     docker,

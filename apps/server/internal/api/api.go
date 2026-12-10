@@ -14,6 +14,7 @@ import (
 	"dockduck/internal/events"
 	"dockduck/internal/files"
 	"dockduck/internal/jobs"
+	"dockduck/internal/packages"
 	"dockduck/internal/ports"
 	"dockduck/internal/projects"
 	"dockduck/internal/registries"
@@ -45,6 +46,7 @@ type Deps struct {
 	Auth       *auth.Service       // nil = no login at all (tests, embedding)
 	Registries *registries.Service // docker login/logout and the signed-in list
 	Updater    *updater.Updater    // GitHub release check and in-place update; nil = off
+	Packages   *packages.Service   // repositories and their scripts; nil = no /packages routes
 	Restart    func()              // asks the process to restart after an update
 	// SystemTerminal overrides native-terminal detection (tests).
 	SystemTerminal func() *terminal.SystemTerminal

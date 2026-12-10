@@ -17,6 +17,8 @@ type settingsView struct {
 	SyncCLI        bool   `json:"sync_cli"`
 	ScanDepth      int    `json:"scan_depth"`
 	MaxScanDepth   int    `json:"max_scan_depth"`
+	// PackagesEnabled: the Packages workspace (scripts run on the host) is on.
+	PackagesEnabled bool `json:"packages_enabled"`
 	// ComposeVersion is what `docker compose version --short` says ("" if unavailable).
 	ComposeVersion string `json:"compose_version"`
 	ConfigPath     string `json:"config_path"`
@@ -27,6 +29,7 @@ func (h *dockerHandlers) settingsView(ctx context.Context) settingsView {
 	v := settingsView{
 		DefaultContext: s.DefaultContext, SyncCLI: s.SyncCLI, ScanDepth: s.ScanDepth,
 		MaxScanDepth: config.MaxScanDepth, ConfigPath: h.Store.Path(),
+		PackagesEnabled: s.PackagesEnabled,
 	}
 	cctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
@@ -48,6 +51,8 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		DefaultContext *string `json:"default_context"`
 		SyncCLI        *bool   `json:"sync_cli"`
 		ScanDepth      *int    `json:"scan_depth"`
+		// PackagesEnabled switches the Packages workspace on or off.
+		PackagesEnabled *bool `json:"packages_enabled"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -78,6 +83,9 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.SyncCLI != nil {
 			c.Settings.SyncCLI = *body.SyncCLI
+		}
+		if body.PackagesEnabled != nil {
+			c.Settings.PackagesEnabled = *body.PackagesEnabled
 		}
 		if body.ScanDepth != nil && *body.ScanDepth != c.Settings.ScanDepth {
 			c.Settings.ScanDepth = *body.ScanDepth

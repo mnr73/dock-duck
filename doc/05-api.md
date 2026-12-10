@@ -58,8 +58,8 @@ Everything under `/api/` and `/ws/` except `/api/v1/health` and `/api/v1/auth/*`
 | `GET /registries` | `[{url,username?,store}]` (never secrets) |
 | `POST /registries/login` | `{url,username,secret}` |
 | `DELETE /registries/{url}` | logout |
-| `GET /settings` | `{default_context, sync_cli, scan_depth, max_scan_depth, compose_version, config_path}` |
-| `PUT /settings` | any subset of `default_context` ("" = last used; must exist), `sync_cli`, `scan_depth` (1–8; a change rescans); 400 `invalid_scan_depth` / `invalid_context`. Theme, accent, density and terminal defaults are per browser and not part of the API |
+| `GET /settings` | `{default_context, sync_cli, scan_depth, max_scan_depth, packages_enabled, compose_version, config_path}` |
+| `PUT /settings` | any subset of `default_context` ("" = last used; must exist), `sync_cli`, `packages_enabled` (see Packages), `scan_depth` (1–8; a change rescans); 400 `invalid_scan_depth` / `invalid_context`. Theme, accent, density and terminal defaults are per browser and not part of the API |
 
 ## WebSocket (`/ws/v1`)
 | Path | Direction / frames |
@@ -95,3 +95,17 @@ Everything under `/api/` and `/ws/` except `/api/v1/health` and `/api/v1/auth/*`
 |---|---|
 | `GET /update[?refresh=1]` | `{current, latest, available, url, notes, date, can_install, reason?, managed}`; cached 2 min; once an update is installed: `{installed, current}`; 502 `update_check_failed` if GitHub cannot be reached |
 | `POST /update/install` | downloads, verifies the checksum and replaces the binary, answers `{installed, restart: "self"|"service"}`, then the process restarts; 422 `update_failed` (dev build, not writable, checksum mismatch, already latest), 409 if one was already installed |
+
+## Packages
+Off until `packages_enabled` is true in Settings: every route below answers **403 `packages_disabled`** while it is off (read per request, no restart). Scripts will run on the host as the DockDuck user, which is why it is opt-in. A scan only reads files and runs the fixed `<tool> --version` probes; it never runs repository code.
+
+| | |
+|---|---|
+| `GET /packages` | `{repos[], tool_counts{tool: repos}, toolchains[{bin, installed, version?}], scanned_at, roots}`. Scanned lazily on the first call and again when the roots or the scan depth change. No list is ever `null` |
+| `POST /packages/rescan` | scans again and probes the toolchains again; same body |
+| `GET /packages/{repo}` | one repository; 404 `repo_not_found` |
+
+A **repo** is `{id, name, dir, root, git, branch?, tools[], script_count, packages[]}`: the nearest `.git` below the root (no `.git`: the directory itself). Each **package** `{id, dir, rel, tools[]}` is a directory with a marker file (`rel` `"."` = the repository top; a monorepo has several). Each **tool** is `{id, label, file, manager?, info?, bin, installed, install?, scripts[], problem?, note?}` with `id` one of `npm` (Node; `label` is the manager: npm/pnpm/yarn/bun), `composer`, `artisan`, `python` (uv/poetry/pip), `flutter`, `dart`, `cargo`, `go`, `make`. A **script** is `{name, label, command, body?, runnable}`: `command` is shown to the user, nothing else about how it runs is sent. A broken manifest gives `problem` and no scripts; a program that is not installed gives `installed:false` (data, not an error).
+
+The Node manager is the package's own `packageManager` field, then its own lockfile, then the same two at its workspace root (inside the repository), then npm. Make targets are read from the file text, Artisan and Flutter/Rust/Go commands are fixed lists.
+

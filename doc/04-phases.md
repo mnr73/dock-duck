@@ -160,13 +160,17 @@ Design: `doc/design/DockDuck-workspaces.html`, plan: `doc/08-workspaces-packages
 - **Verified** (production binary, real browser, 28 real projects): `/` focus, typing `que` found 7 services + 7 containers across projects, arrow/Enter/Esc, click-through URL, no-match text, Packages/Databases/roots/back-to-Docker routing, `/` ignored while typing in another input, palette and help still work, 0 horizontal overflow at 1440 and 768 px; vitest 72 passed
 - Known: below ~450 px the page still scrolls sideways. That is not new (the 284 px sidebar was already fixed-width: 75 px overflow before, 59 px now); a real mobile layout is not part of this plan
 
-## Phase 12 — Package detection (backend) (2 d)
-- [ ] Setting `packages_enabled` (default false) in config + `GET|PUT /settings`; 403 `packages_disabled` middleware for `/packages*`
-- [ ] `internal/packages`: scan roots (depth from settings), repo = nearest `.git`, package roots inside, detectors for Node/PHP/Laravel/Python/Flutter/Rust/Go/Make as in `doc/08`, package-manager detection, script lists, Make target parser
-- [ ] Toolchain versions with cache and timeout; "not installed" is data, not an error
-- [ ] `GET /packages`, `POST /packages/rescan`, `GET /packages/{repo}`; ids derived on the server
-- [ ] Fixture repos in tests (one per tool, a monorepo, a broken `package.json`, a huge Makefile) + a real run on `~/prj`
-- **Done when:** `curl /api/v1/packages` on this machine lists the repos with the counts from `doc/08`; disabled mode answers 403; no external command other than `<tool> --version` runs during a scan (proved by a test that fails on any other exec).
+## Phase 12 — Package detection (backend) (2 d) — done
+- [x] `packages_enabled` (default false) in config and `GET|PUT /settings`; every `/packages*` route answers 403 `packages_disabled` while it is off, read per request
+- [x] `internal/packages`: scan of the roots (depth from settings), repository = nearest `.git` (never above the scanned root), several packages per repository, detectors for Node (npm/pnpm/yarn/bun), Composer, Laravel (`artisan`), Python (uv/poetry/pip), Flutter/Dart, Rust, Go and Make; scripts keep the author's order; Make targets parsed from text (docs from `# comment` / `## comment`)
+- [x] Toolchain versions (16 programs, cached 1 min, 5 s timeout, probed concurrently); "not installed" is data
+- [x] `GET /packages`, `POST /packages/rescan`, `GET /packages/{repo}`; ids derived on the server; no list is ever `null`
+- [x] Tests: a fixture per tool, monorepo, broken/oversized manifests, a 500-target Makefile, unusual script names, workspace manager inheritance, depth/hidden/dependency directories, switching the setting at runtime
+- **Verified on this machine** (`~/prj`, real binary, enabled through the real `PUT /settings`): 39 repositories (npm 38, artisan 19, composer 19, cargo 4, go 2, flutter 1, make 1, python 1), 446 scripts, 0.4 s including the 16 probes, nothing leaked as argv; disabled mode 403
+- **Proof that a scan runs nothing else:** the probe table in `toolchain.go` is the only thing executed. A test records every program started and fails on anything outside it, and a second test puts `touch /tmp/...` in a `package.json`, `artisan`, `composer.json`, `Makefile` (also `$(shell …)`), `setup.py` and `build.rs`. Checked the tests actually bite: a scan that ran `make -p -n` made both fail
+- Bug found by the real run and fixed: `apps/web` of a pnpm monorepo was reported as npm because the lockfile sits at the repository top. A package now inherits its workspace root's `packageManager`/lockfile (inside the repository only)
+- Decisions: `git` is never started (the branch is read from `.git/HEAD`: running git in an untrusted directory can run that repository's config); `pip` console scripts and `uv`/`poetry` lookups are listed, but a pip entry point is not runnable (needs an activated environment); Laravel's command list is fixed because `php artisan list` boots the app; `Argv` and `InstallArgv` are never in the JSON, and the client will send only ids in phase 13
+- Not done on purpose: running anything (phase 13), the UI (phase 14), the Settings switch UI (phase 15)
 
 ## Phase 13 — Script runner (backend) (2–3 d)
 - [ ] Host spawner on the terminal manager (`kind=script`, repo/tool/script in `Meta`); argv derived from detection and fixed templates only

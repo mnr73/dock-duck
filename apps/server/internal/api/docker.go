@@ -73,6 +73,12 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 	if d.Ports != nil {
 		mux.HandleFunc("GET /api/v1/ports", h.listPorts)
 	}
+	if d.Packages != nil {
+		mux.HandleFunc("GET /api/v1/packages", h.requirePackages(h.listPackages))
+		mux.HandleFunc("POST /api/v1/packages/rescan", h.requirePackages(h.rescanPackages))
+		mux.HandleFunc("GET /api/v1/packages/{repo}", h.requirePackages(h.getPackageRepo))
+	}
+
 	if d.Events != nil {
 		mux.HandleFunc("GET /ws/v1/events", h.eventStream)
 	}

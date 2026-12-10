@@ -24,6 +24,10 @@ type Settings struct {
 	DefaultContext string `json:"default_context"`
 	SyncCLI        bool   `json:"sync_cli"`   // also run `docker context use` when switching
 	ScanDepth      int    `json:"scan_depth"` // max directory depth below a root
+	// PackagesEnabled turns the Packages workspace on. Its scripts run on this host
+	// as the user DockDuck runs as, which is wider than Docker access, so it stays
+	// off until the user says otherwise.
+	PackagesEnabled bool `json:"packages_enabled"`
 }
 
 // Auth holds the app login. Only a hash is stored (argon2id, PHC string).
