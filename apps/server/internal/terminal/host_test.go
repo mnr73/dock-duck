@@ -148,16 +148,18 @@ func TestAChildThatLeftTheProcessGroupIsStillFoundAndEnded(t *testing.T) {
 	// `setsid` is what daemons, adb and gradle do: signals sent to the group miss them
 	s := openScript(t, m, t.TempDir(), `setsid sleep 301 & sleep 300 & echo up; wait`)
 	waitOutput(t, s, "up", 5*time.Second)
-	var escaped int
-	for _, pid := range alive(s.ID()) {
-		pg, _ := syscall.Getpgid(pid)
-		if pg != s.p.(*hostProcess).cmd.Process.Pid {
-			escaped = pid
+	// "up" can come before `setsid` has called setsid(): wait for the child to leave
+	// the group instead of looking once (that lost the race on CI)
+	leader := s.p.(*hostProcess).cmd.Process.Pid
+	escaped := func() bool {
+		for _, pid := range alive(s.ID()) {
+			if pg, err := syscall.Getpgid(pid); err == nil && pg != leader {
+				return true
+			}
 		}
+		return false
 	}
-	if escaped == 0 {
-		t.Fatal("the experiment needs a child outside the group")
-	}
+	waitFor(t, "a child outside the group (the experiment needs one)", 5*time.Second, escaped)
 	s.Stop()
 	waitExited(t, s, 8*time.Second)
 	waitFor(t, "the escaped child to be ended too", 12*time.Second, func() bool { return len(alive(s.ID())) == 0 })
