@@ -12,6 +12,7 @@ import Switch from "@/components/ui/Switch.vue";
 
 import AccountSection from "@/features/auth/AccountSection.vue";
 import PageHeader from "@/features/layout/PageHeader.vue";
+import PackagesSection from "@/features/settings/PackagesSection.vue";
 import ScanDepthField from "@/features/settings/ScanDepthField.vue";
 import SettingsRow from "@/features/settings/SettingsRow.vue";
 import SettingsSection from "@/features/settings/SettingsSection.vue";
@@ -20,6 +21,7 @@ import UpdateSection from "@/features/settings/UpdateSection.vue";
 import { useServerSettings } from "@/composables/useServerSettings";
 import { type ThemeChoice, useTheme } from "@/composables/useTheme";
 import { useContextsStore } from "@/stores/contexts";
+import { usePackagesStore } from "@/stores/packages";
 import { ACCENTS, type Density, usePrefsStore } from "@/stores/prefs";
 import { useProjectsStore } from "@/stores/projects";
 import { type UserChoice, useTerminalsStore } from "@/stores/terminals";
@@ -73,6 +75,8 @@ const savedContextMissing = computed(() => {
 async function saveDepth(depth: number) {
   if (await server.save({ scan_depth: depth })) {
     await projects.load(true);
+    // the same scan depth finds packages too: the next visit to Packages rescans
+    if (usePackagesStore().loaded) void usePackagesStore().rescan();
   }
 }
 </script>
@@ -212,6 +216,11 @@ async function saveDepth(depth: number) {
             </span>
           </SettingsRow>
         </SettingsSection>
+
+        <PackagesSection
+          :settings="server.settings.value"
+          :save="server.save"
+        />
       </template>
 
       <SettingsSection

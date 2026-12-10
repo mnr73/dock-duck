@@ -8,7 +8,8 @@ DockDuck keeps its state in one JSON file: `~/.config/dockduck/config.json` (ove
   "settings": {
     "default_context": "",
     "sync_cli": false,
-    "scan_depth": 4
+    "scan_depth": 4,
+    "packages_enabled": false
   },
   "selected_context": "default",
   "auth": { "password_hash": "$argon2id$..." }
@@ -20,7 +21,8 @@ DockDuck keeps its state in one JSON file: `~/.config/dockduck/config.json` (ove
 | `roots` | Folders scanned for compose projects |
 | `settings.default_context` | Context used on launch when none is remembered (`""` = last used) |
 | `settings.sync_cli` | Also run `docker context use` when you switch context |
-| `settings.scan_depth` | Folder levels below a root, 1 to 8 |
+| `settings.scan_depth` | Folder levels below a root, 1 to 8 (Compose projects and Packages repositories) |
+| `settings.packages_enabled` | The Packages workspace (running scripts on this machine) is on. Default `false`; turning it off ends running scripts |
 | `selected_context` | The context chosen last |
 | `auth.password_hash` | argon2id hash. Never the password |
 

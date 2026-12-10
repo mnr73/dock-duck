@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -76,7 +77,7 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	rescan := false
+	rescan, stopScripts := false, false
 	err := h.Store.Update(func(c *config.Config) error {
 		if body.DefaultContext != nil {
 			c.Settings.DefaultContext = *body.DefaultContext
@@ -85,9 +86,14 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 			c.Settings.SyncCLI = *body.SyncCLI
 		}
 		if body.PackagesEnabled != nil {
+			was := c.Settings.PackagesEnabled
 			c.Settings.PackagesEnabled = *body.PackagesEnabled
 			if *body.PackagesEnabled && h.Packages != nil {
 				h.Packages.Warm()
+			}
+			// turning it off ends what it started: a script must not outlive the switch
+			if was && !*body.PackagesEnabled {
+				stopScripts = true
 			}
 		}
 		if body.ScanDepth != nil && *body.ScanDepth != c.Settings.ScanDepth {
@@ -99,6 +105,10 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "save_failed", "could not save the settings")
 		return
+	}
+	if stopScripts && h.Terminals != nil {
+		n := h.Terminals.CloseScripts()
+		slog.Info("packages turned off", "scripts_ended", n, "remote", r.RemoteAddr)
 	}
 	if rescan {
 		// a different depth finds different projects; do not wait for the next manual rescan

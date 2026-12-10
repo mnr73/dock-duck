@@ -190,6 +190,25 @@ func (m *Manager) Close(id string) bool {
 	return true
 }
 
+// CloseScripts ends every script session (running or finished) and forgets it. It is
+// what turning the Packages feature off does: nothing started from it may stay
+// reachable. Container shells are not touched. It returns how many were closed.
+func (m *Manager) CloseScripts() int {
+	m.mu.Lock()
+	var doomed []*Session
+	for id, s := range m.sessions {
+		if s.meta.Kind == KindScript {
+			doomed = append(doomed, s)
+			delete(m.sessions, id)
+		}
+	}
+	m.mu.Unlock()
+	for _, s := range doomed {
+		m.kill(s, false)
+	}
+	return len(doomed)
+}
+
 // kill hangs the session up and runs the cleanup, even when the shell already
 // exited: it may have left background jobs (`cmd &`, nohup) running in the container.
 // The cleanup runs in the background, or is waited for on shutdown.

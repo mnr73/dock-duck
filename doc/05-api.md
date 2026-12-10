@@ -125,3 +125,5 @@ Stop sends SIGINT to the process group, SIGTERM after 5 s, SIGKILL after another
 
 Scripts run with the PATH of the user's interactive login shell, asked **once** (`$SHELL -ilc`, 8 s limit, cached), falling back to the server's PATH; the same PATH decides which tools count as installed. The service manager's variables (`INVOCATION_ID`, `NOTIFY_SOCKET`, ...) are removed from the script's environment.
 
+`GET /packages` and `POST /packages/rescan` also return `path_source` (`"shell"`: the PATH of the user's login shell; `"server"`: DockDuck's own) and, for `"server"`, `path_problem` (why the shell could not be used). `PUT /settings {"packages_enabled": false}` ends and forgets every script session (container shells stay) and is logged.
+

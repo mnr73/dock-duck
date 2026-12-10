@@ -199,11 +199,15 @@ Design: `doc/design/DockDuck-workspaces.html`, plan: `doc/08-workspaces-packages
 - Not in this phase: Settings switch (15), docs (15), Dependencies / Outdated / Env, run target `docker › app`, Open in editor, Terminal here
 - **Done when:** met except the comparison "by computed styles" against boards 02/03, which was done for the output panel contrast and the layout, not for every element
 
-## Phase 15 — Settings, docs, release v0.2.0 (1 d)
-- [ ] Settings → Packages: the switch with a plain warning, scan depth shared, list of detected toolchains
-- [ ] Docs site: Packages guide, security note (runs on the host as the DockDuck user), `doc/05-api.md`, `docs/reference`, the AI skill (`skills/dock-duck`)
-- [ ] Full gate, production-binary audit of the new endpoints (401 without login, 403 when disabled, CSRF), release `v0.2.0`
-- **Done when:** a fresh install updated from v0.1.x through Settings → Updates shows the new tabs.
+## Phase 15 — Settings, docs, release v0.2.0 (1 d) — done, release is the user's tag
+- [x] Settings → Packages: the switch with a plain warning, the repository count, the programs found (one chip per program) and the ones not found, and a warning when the login shell's PATH could not be read. Turning it off with scripts running asks first and says how many end
+- [x] **Turning it off ends every script** (`Manager.CloseScripts`, logged): a script must not outlive the switch; container shells are untouched. A test fails without it (3 processes survived)
+- [x] `GET /packages` returns `path_source` / `path_problem`
+- [x] Docs: `guide/packages` (detected tools, running, Stop, PATH, off switch), security section (what runs, what does not, the login shell that runs once), settings, config, API, install, the AI skill (`skills/dock-duck` 0.2.0 + `references/packages.md`), README
+- [x] Production-binary audit (real binary, password set, no mocks): no login → 401 on every route; logged in, feature off → 403 `packages_disabled` on every route; turning it on without the CSRF token or from a foreign Origin → 403 and it stays off; run without CSRF or from a foreign Origin → 403; a script named `bad;touch /tmp/pwned15` is listed, answers 422 `not_runnable`, and the file is not created; the output WebSocket: no cookie 401, foreign Origin 403, good 101 with the output and without the service manager's `INVOCATION_ID`; turning it off with `dev` running: 2 processes → 0, `/packages/running` 403, the old session's socket 404, `/terminals` lists no script
+- **Found while writing the docs:** my own security text claimed the only thing executed outside a Run is `<tool> --version`; the login shell that reads the PATH also runs once, and runs the user's start-up files. Docs now say so
+- **Not done by me, on purpose:** the tag and push (`v0.2.0`) and the check that an install updated from v0.1.x through Settings → Updates shows the new tabs: both need the release to exist
+- **Done when:** a fresh install updated from v0.1.x through Settings → Updates shows the new tabs: *waits for the release*
 
 ## Later / ideas
 Multi-host agent mode, image/volume/network pages, compose templates, project groups/tags, notifications on unhealthy, Podman support.

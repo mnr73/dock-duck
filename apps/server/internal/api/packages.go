@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -29,6 +30,10 @@ type packagesView struct {
 	Toolchains []packages.Toolchain `json:"toolchains"`
 	ScannedAt  time.Time            `json:"scanned_at"`
 	Roots      int                  `json:"roots"`
+	// PathSource is where the PATH scripts run with came from: "shell" (the user's
+	// login shell) or "server" (DockDuck's own, with PathProblem saying why).
+	PathSource  string `json:"path_source"`
+	PathProblem string `json:"path_problem,omitempty"`
 }
 
 func toView(res packages.Result) packagesView {
@@ -55,7 +60,14 @@ func (h *dockerHandlers) listPackages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, http.StatusOK, toView(res))
+	WriteJSON(w, http.StatusOK, h.withPath(r.Context(), toView(res)))
+}
+
+// withPath adds where the scripts' PATH came from. Asking can wait for the user's
+// shell (a few seconds, once), so it is only done by the list and rescan answers.
+func (h *dockerHandlers) withPath(ctx context.Context, v packagesView) packagesView {
+	_, v.PathSource, v.PathProblem = h.Packages.PathInfo(ctx)
+	return v
 }
 
 func (h *dockerHandlers) rescanPackages(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +76,7 @@ func (h *dockerHandlers) rescanPackages(w http.ResponseWriter, r *http.Request) 
 		WriteError(w, http.StatusInternalServerError, "scan_failed", "could not scan the roots")
 		return
 	}
-	WriteJSON(w, http.StatusOK, toView(res))
+	WriteJSON(w, http.StatusOK, h.withPath(r.Context(), toView(res)))
 }
 
 func (h *dockerHandlers) getPackageRepo(w http.ResponseWriter, r *http.Request) {

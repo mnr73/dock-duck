@@ -8,6 +8,7 @@ The folder [`skills/dock-duck/`](https://github.com/mnr73/dock-duck/tree/main/sk
 | `references/cli-and-config.md` | every command, flag, environment variable, the config file and the systemd unit |
 | `references/troubleshooting.md` | symptoms and fixes: proxy, password, Docker, updates |
 | `references/http-api.md` | auth and CSRF flow, endpoint list, a curl example |
+| `references/packages.md` | the Packages tab: what is found, the off-by-default switch, running and stopping, the security rules, the error answers |
 
 ## Install it for an agent
 

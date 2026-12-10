@@ -70,6 +70,17 @@ export const usePackagesStore = defineStore("packages", () => {
 
     const rescan = () => load(true);
 
+    /** The feature was switched off (here or elsewhere): the server ended every script. */
+    function reset() {
+        view.value = null;
+        sessions.value = [];
+        dismissed.value = [];
+        selected.value = {};
+        busy.value = {};
+        error.value = "";
+        disabled.value = true;
+    }
+
     async function refreshSessions() {
         try {
             sessions.value = await packagesApi.running();
@@ -246,6 +257,7 @@ export const usePackagesStore = defineStore("packages", () => {
         toggleTool,
         load,
         rescan,
+        reset,
         refreshSessions,
         isRunning,
         sessionFor,

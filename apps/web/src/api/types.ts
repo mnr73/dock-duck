@@ -386,4 +386,7 @@ export interface PackagesView {
     toolchains: Toolchain[];
     scanned_at: string;
     roots: number;
+    /** where the PATH scripts run with came from: the login shell or DockDuck's own */
+    path_source: "shell" | "server";
+    path_problem?: string;
 }

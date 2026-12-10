@@ -127,6 +127,16 @@ func (s *Service) pathFor(ctx context.Context) (string, string) {
 	return os.Getenv("PATH"), "server"
 }
 
+// PathInfo says which PATH scripts run with: where it came from ("shell", "server")
+// and, when the user's shell could not be used, why not.
+func (s *Service) PathInfo(ctx context.Context) (path, source, problem string) {
+	path, source = s.pathFor(ctx)
+	if s.Path != nil {
+		problem = s.Path.Problem()
+	}
+	return path, source, problem
+}
+
 // LookIn finds an executable in the directories of path (a PATH value). Unlike
 // exec.LookPath it does not look at the PATH of this process.
 func LookIn(path, bin string) string {

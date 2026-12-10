@@ -74,6 +74,7 @@ const view: PackagesView = {
     toolchains: [],
     scanned_at: "2026-01-01T00:00:00Z",
     roots: 2,
+    path_source: "shell",
 };
 
 beforeEach(() => {
@@ -179,6 +180,28 @@ describe("sessions", () => {
             session({ id: "c", kind: "exec" }),
         ];
         expect(s.tabsOf("r1").map((t) => t.id)).toEqual(["a"]);
+    });
+});
+
+describe("turning the feature off", () => {
+    it("forgets the scan, the sessions and the tabs, and shows the off screen", async () => {
+        api.list.mockResolvedValue(view);
+        api.running.mockResolvedValue([session()]);
+        const s = usePackagesStore();
+        await s.load();
+        s.select("r1", "s1");
+        expect(s.runningCount).toBe(1);
+        s.reset();
+        expect(s.loaded).toBe(false);
+        expect(s.sessions).toEqual([]);
+        expect(s.runningCount).toBe(0);
+        expect(s.selected).toEqual({});
+        expect(s.disabled).toBe(true);
+        // turning it on again scans from scratch
+        api.list.mockResolvedValue(view);
+        await s.load(true);
+        expect(s.disabled).toBe(false);
+        expect(s.loaded).toBe(true);
     });
 });
 

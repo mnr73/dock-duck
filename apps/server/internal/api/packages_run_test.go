@@ -286,3 +286,104 @@ func TestOpenTerminalSessionsAreMarkedAsExecAndListedSeparately(t *testing.T) {
 		t.Errorf("%d", rec.Code)
 	}
 }
+
+func TestTurningPackagesOffEndsEveryScriptButNotContainerShells(t *testing.T) {
+	h, term, _, _ := runEnv(t)
+	rid, pid := ids(t, h)
+	live := sessionOf(t, postJSON(h, runPath(rid, pid, "dev"), ``))
+	done := sessionOf(t, postJSON(h, runPath(rid, pid, "hello"), ``))
+	waitDone(t, term, done.ID)
+	// a container shell must survive: it has nothing to do with Packages
+	shell, err := term.Open(terminal.Meta{Project: "p", Service: "web"}, []string{"sh", "-c", "sleep 60"}, 80, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+
+	if rec := put(h, `{"packages_enabled":false}`); rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	left := map[string]bool{}
+	for _, i := range term.List() {
+		left[i.ID] = true
+	}
+	if left[live.ID] || left[done.ID] {
+		t.Errorf("scripts must be gone after the switch is turned off: %v", left)
+	}
+	if !left[shell.ID()] {
+		t.Error("a container shell is not a script and must stay")
+	}
+	// the running one really ended (nothing carrying its marker is left)
+	deadline := time.Now().Add(8 * time.Second)
+	for len(procsWithMarker(live.ID)) > 0 && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if n := len(procsWithMarker(live.ID)); n != 0 {
+		t.Errorf("%d processes of the script survived", n)
+	}
+	// and the routes answer 403 now
+	if rec := getJSON(h, "GET", "/api/v1/packages/running"); rec.Code != http.StatusForbidden {
+		t.Errorf("%d", rec.Code)
+	}
+}
+
+func TestTurningItOffTwiceOrOnDoesNotTouchRunningScripts(t *testing.T) {
+	h, term, _, _ := runEnv(t)
+	rid, pid := ids(t, h)
+	live := sessionOf(t, postJSON(h, runPath(rid, pid, "dev"), ``))
+	time.Sleep(300 * time.Millisecond)
+	// saving "on" while it is on, or an unrelated setting, must not end anything
+	for _, body := range []string{`{"packages_enabled":true}`, `{"scan_depth":3}`, `{"sync_cli":false}`} {
+		if rec := put(h, body); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+	found := false
+	for _, i := range term.List() {
+		if i.ID == live.ID && i.State == "running" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("a script was ended by a setting that did not turn Packages off")
+	}
+	postJSON(h, "/api/v1/packages/running/"+live.ID+"/stop", ``)
+}
+
+func TestThePackagesAnswerSaysWhereThePathCameFrom(t *testing.T) {
+	h, _, _, _ := runEnv(t)
+	rec := getJSON(h, "GET", "/api/v1/packages")
+	var v struct {
+		PathSource  string `json:"path_source"`
+		PathProblem string `json:"path_problem"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatal(err)
+	}
+	// the test's login shell lookup fails on purpose: the server's PATH is used, with the reason
+	if v.PathSource != "server" || v.PathProblem == "" {
+		t.Errorf("%+v", v)
+	}
+}
+
+// procsWithMarker lists the processes that carry DOCKDUCK_RUN=<id> in their environment.
+func procsWithMarker(id string) []int {
+	var out []int
+	ents, _ := os.ReadDir("/proc")
+	for _, e := range ents {
+		b, err := os.ReadFile("/proc/" + e.Name() + "/environ")
+		if err != nil || !strings.Contains(string(b), "DOCKDUCK_RUN="+id+"\x00") {
+			continue
+		}
+		st, _ := os.ReadFile("/proc/" + e.Name() + "/stat")
+		if i := strings.LastIndex(string(st), ")"); i >= 0 && len(st) > i+2 && st[i+2] == 'Z' {
+			continue
+		}
+		n := 0
+		for _, c := range e.Name() {
+			n = n*10 + int(c-'0')
+		}
+		out = append(out, n)
+	}
+	return out
+}

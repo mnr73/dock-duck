@@ -27,3 +27,15 @@ curl -b jar -X POST -H "X-CSRF-Token: $CSRF" $B/api/v1/projects/<id>/actions/res
 | Live events | WebSocket `/ws/v1/events` |
 
 Full contract: https://github.com/mnr73/dock-duck/blob/main/doc/05-api.md
+
+## Packages (scripts of repositories, off by default)
+
+Behind `settings.packages_enabled` (`PUT /settings {"packages_enabled": true}`); otherwise every route below is `403 packages_disabled`. The client sends only ids from the last scan, never a command.
+
+| Endpoint | Meaning |
+|---|---|
+| `GET /packages`, `POST /packages/rescan` | repos, packages, tools, scripts, `toolchains`, `path_source`, `path_problem` |
+| `POST /packages/{repo}/{pkg}/{tool}/scripts/{script}/run` | 201 session `kind:"script"`; 409 `already_running`; 422 `not_installed` / `not_runnable`; 429 `too_many` |
+| `POST /packages/{repo}/{pkg}/{tool}/install` | dependency install |
+| `GET /packages/running`, `POST /packages/running/{id}/stop` | script sessions; Ctrl+C for the tree |
+| WebSocket `/ws/v1/terminals/{id}` | output and keys, as for container terminals |

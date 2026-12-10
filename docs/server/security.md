@@ -19,6 +19,24 @@ Docker access equals root on the machine. DockDuck can start containers, open sh
 | **Commands** | Always argument lists, never a shell string. Names are validated |
 | **Updates** | Only when you ask. The download must match `checksums.txt` of the same release |
 
+## Packages: scripts run on the host
+
+The **Packages** tab runs scripts from your repositories (`package.json`, Makefile, …) **on the machine, as the user DockDuck runs as**. That is wider than Docker access, so:
+
+| Area | Behaviour |
+|---|---|
+| **Off by default** | Turned on by a person in Settings. While off every `/api/v1/packages` request is `403` and nothing is scanned |
+| **No command from the browser** | A request names a script by the ids of the last scan. The server re-reads the repository, finds that script and builds the command from fixed templates. A script name must be plain (starts with a letter or digit, then letters, digits and `: _ . - / @`, at most 100 characters). Anything else (spaces, `;`, `$(`, a leading `--`) is listed but cannot be run, and the name is only ever passed as one argument, never through a shell |
+| **Scanning runs no repository code** | Finding scripts only reads files. Outside a Run DockDuck starts only two things: `<tool> --version` from a fixed list, and **once, your own login shell** (`$SHELL -ilc`, 8 s limit) to read its `PATH`. That shell runs *your* start-up files (`.zshrc`, `.bashrc`), exactly as opening a terminal does, and nothing from a repository |
+| **Login and CSRF** | The same as every other route: session cookie, CSRF token, same-origin check; the output WebSocket needs the session and a same-origin `Origin` |
+| **Programs** | The absolute path comes from the `PATH` of your login shell, never from the repository or the current folder |
+| **Environment** | Service-manager variables (`INVOCATION_ID`, `NOTIFY_SOCKET`, …) are removed from a script |
+| **Limits** | The same script cannot run twice; 8 scripts at once |
+| **Stop** | Ends the whole tree, including children that left the process group (Linux) |
+| **Off again** | Turning it off ends every running script |
+
+Treat the switch like giving someone a shell: with a password set, anyone who can log in can run whatever the repositories in your roots contain.
+
 ## What it does not do
 
 - **No TLS of its own.** Use a [reverse proxy](/server/reverse-proxy) or an SSH tunnel.

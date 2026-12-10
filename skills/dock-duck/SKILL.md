@@ -1,7 +1,7 @@
 ---
 name: dock-duck
-description: Use when installing, running, updating or troubleshooting DockDuck, the web GUI for Docker Compose projects.
-version: 0.1.0
+description: Use when installing, running, updating or troubleshooting DockDuck, the web GUI for Docker Compose projects and the scripts of your repositories.
+version: 0.2.0
 license: MIT
 ---
 
@@ -18,6 +18,8 @@ Docs: https://mnr73.github.io/dock-duck/ . Source: https://github.com/mnr73/dock
 - The user asks how to script it (HTTP API) or where its state lives.
 
 Do not use it to run a single `docker compose` command for the user; just run that command.
+
+**Packages tab (v0.2.0):** a second workspace that finds the scripts of the repositories under the roots (npm/pnpm/yarn/bun, Composer, Artisan, Make, cargo, go, flutter, uv/poetry) and runs and stops them with live output. **Off by default**: scripts run on the host as the DockDuck user. Details in `references/packages.md`.
 
 ## Install and update
 
@@ -40,6 +42,9 @@ Linux and macOS, amd64 and arm64 only. The installer verifies the download's SHA
 - Docker access is root access: tell the user to use a long password and TLS before exposing it.
 - `down -v` needs the project name typed. `down` is deliberately not in the command palette.
 - A dev build (`dev` or a `-dirty` version) cannot compare or update itself.
+
+- **Packages is off until a person turns it on** (Settings -> Packages, or the button on the tab). Do not turn it on for the user unasked: it lets whoever can log in run what the repositories contain. Off = every `/api/v1/packages` route is `403 packages_disabled`; turning it off ends every running script.
+- **Scripts use the PATH of the user's login shell** (asked once with `$SHELL -ilc`, cached), so nvm's node is found even under systemd. A tool that is missing is "not installed" with Run disabled, not an error. Restarting DockDuck ends running scripts.
 
 ## Where things are
 
@@ -67,6 +72,9 @@ Match the message, then read `references/troubleshooting.md`:
 | terminal / logs "connecting" forever | proxy does not forward WebSockets |
 | "Can't reach the Docker daemon" | selected context is down, or the user is not in the `docker` group |
 | Settings -> Updates "not writable" | binary lives where the user cannot write: `sudo dockduck update` |
+| "Packages is turned off" / `packages_disabled` | the switch is off: Settings -> Packages |
+| "X is not installed (or not on the PATH scripts use)" | the program is not on the login shell's PATH; install it, or check Settings -> Packages ("PATH could not be read") |
+| "this script is already running" (409) | stop the running one first |
 
 ## Scripting
 

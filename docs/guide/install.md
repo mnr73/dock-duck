@@ -54,7 +54,7 @@ Any of these:
 
 - **Run the install command again.** It installs only when a newer version exists.
 - **`dockduck update`** (or `dockduck update --check` to only look).
-- **Settings → Updates → Check for updates → Update.** DockDuck downloads the release, verifies it, replaces itself and restarts. Terminals that are open are closed by the restart.
+- **Settings → Updates → Check for updates → Update.** DockDuck downloads the release, verifies it, replaces itself and restarts. Terminals and running scripts are ended by the restart.
 
 DockDuck never contacts GitHub on its own. A check happens only when you ask.
 

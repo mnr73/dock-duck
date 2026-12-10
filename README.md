@@ -2,7 +2,7 @@
 
 # DockDuck
 
-A web GUI for the Docker Compose projects you already have. Up, down, start, stop and restart, live logs, a real terminal inside any container, compose and `.env` editing, registry login, and a view of every port in use, on your own machine or a server. One Go binary with the web UI inside. It works on your existing folders and compose files; it does not keep its own copy.
+A web GUI for the Docker Compose projects you already have. Up, down, start, stop and restart, live logs, a real terminal inside any container, compose and `.env` editing, registry login, and a view of every port in use, and (opt-in) a **Packages** tab that finds the npm, Composer, Artisan, Make, cargo, go, flutter and Python scripts of your repositories and runs them with live output, on your own machine or a server. One Go binary with the web UI inside. It works on your existing folders and compose files; it does not keep its own copy.
 
 Docker contexts can be listed and switched, never created or removed.
 
