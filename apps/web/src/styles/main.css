@@ -73,6 +73,15 @@ button:not(:disabled),
     outline-offset: 1px;
 }
 
+/* text fields already show focus with the caret; the ring is only for buttons and links */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[contenteditable]:focus-visible,
+.cm-editor .cm-content:focus-visible {
+    outline: none;
+}
+
 /* thin scrollbars, quiet by default */
 * {
     scrollbar-width: thin;

@@ -9,6 +9,7 @@ import {
     IconEnv,
     IconFolder,
     IconLogs,
+    IconPackages,
     IconPlay,
     IconPorts,
     IconProjects,
@@ -27,14 +28,18 @@ import {
 import type { Command } from "@/features/palette/types";
 
 import { useJobsStore } from "@/stores/jobs";
+import { usePackagesStore } from "@/stores/packages";
 import { useProjectsStore } from "@/stores/projects";
 import { useSystemStore } from "@/stores/system";
+import { flattenScripts } from "@/utils/packages";
 
+import { usePackageActions } from "./usePackageActions";
 import { useTheme } from "./useTheme";
 
 /**
  * Everything the palette can do, built from the current state: pages, every
- * project, the open project's tabs and safe actions, and the theme.
+ * project, the open project's tabs and safe actions, the repositories and scripts
+ * of the Packages workspace (when it is on), and the theme.
  *
  * `down` is deliberately absent: removing containers goes through its own dialog
  * (and, for volumes, a typed confirmation), never a keystroke away.
@@ -46,6 +51,8 @@ export function useCommands(): ComputedRef<Command[]> {
     const jobs = useJobsStore();
     const system = useSystemStore();
     const theme = useTheme();
+    const packages = usePackagesStore();
+    const pkgActions = usePackageActions();
 
     return computed<Command[]>(() => {
         const go = (to: string) => () => void router.push(to);
@@ -56,6 +63,14 @@ export function useCommands(): ComputedRef<Command[]> {
                 group: "Go to",
                 icon: IconProjects,
                 run: go("/"),
+            },
+            {
+                id: "go-packages",
+                title: "Packages",
+                group: "Go to",
+                icon: IconPackages,
+                keywords: ["scripts", "repositories", "npm", "composer"],
+                run: go("/packages"),
             },
             {
                 id: "go-contexts",
@@ -160,6 +175,50 @@ export function useCommands(): ComputedRef<Command[]> {
                 icon: IconProjects,
                 keywords: [p.dir],
                 run: go(`/projects/${p.id}`),
+            });
+        }
+
+        // Packages: running scripts first (to stop them), then repositories, then scripts
+        for (const s of packages.running)
+            out.push({
+                id: `pkg-stop-${s.id}`,
+                title: `Stop ${s.title || s.display}`,
+                hint: packages.repos.find((r) => r.id === s.repo)?.name,
+                group: "Running scripts",
+                icon: IconStop,
+                keywords: [s.script ?? "", "stop", "kill"],
+                run: () => void pkgActions.stop(s.id),
+            });
+        for (const r of packages.repos)
+            out.push({
+                id: `repo-${r.id}`,
+                title: r.name,
+                hint: system.short(r.dir),
+                group: "Repositories",
+                icon: IconPackages,
+                keywords: [r.dir, ...r.tools],
+                run: go(`/packages/${r.id}`),
+            });
+        for (const f of flattenScripts(packages.repos)) {
+            if (!f.script.runnable || !f.tool.installed) continue;
+            if (packages.isRunning(f.ref)) continue; // listed above, as Stop
+            const where =
+                f.unit.rel === "."
+                    ? f.repo.name
+                    : `${f.repo.name} · ${f.unit.rel}`;
+            out.push({
+                id: `script-${f.ref.repo}/${f.ref.pkg}/${f.ref.tool}/${f.ref.script}`,
+                title: `Run ${f.script.label || f.script.name}`,
+                hint: `${where} › ${f.tool.label}`,
+                group: "Scripts",
+                icon: IconPlay,
+                keywords: [
+                    f.script.name,
+                    f.repo.name,
+                    f.tool.label,
+                    f.script.command,
+                ],
+                run: () => void pkgActions.run(f.ref, true),
             });
         }
 

@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { IconCornerDownLeft, IconSearch } from "@/icons";
 
 import { useCommands } from "@/composables/useCommands";
+import { usePackagesStore } from "@/stores/packages";
 import { bestScore } from "@/utils/fuzzy";
 
 import type { Command } from "./types";
@@ -11,6 +12,7 @@ import type { Command } from "./types";
 const open = defineModel<boolean>("open", { required: true });
 
 const commands = useCommands();
+const packages = usePackagesStore();
 const query = ref("");
 const active = ref(0);
 const input = ref<HTMLInputElement>();
@@ -53,6 +55,8 @@ watch(open, async (v) => {
       : null;
   query.value = "";
   active.value = 0;
+  // scripts are searchable without visiting Packages first (once; a 403 just means it is off)
+  if (!packages.loaded && !packages.disabled) void packages.load();
   await nextTick();
   input.value?.focus();
 });
@@ -120,7 +124,7 @@ function onKey(e: KeyboardEvent) {
               results.length ? `palette-${active}` : undefined
             "
             aria-label="Search commands"
-            placeholder="Type a command or project name"
+            placeholder="Type a command, project, repository or script"
             spellcheck="false"
             autocomplete="off"
             class="h-11 min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-dim"
