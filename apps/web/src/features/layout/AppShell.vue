@@ -9,12 +9,15 @@ import CommandPalette from "@/features/palette/CommandPalette.vue";
 import ShortcutsHelp from "@/features/palette/ShortcutsHelp.vue";
 
 import { useLiveEvents } from "@/composables/useLiveEvents";
+import { usePackagesSync } from "@/composables/usePackagesSync";
 import { useShortcuts } from "@/composables/useShortcuts";
 import { useContextsStore } from "@/stores/contexts";
+import { usePackagesStore } from "@/stores/packages";
 import { useProjectsStore } from "@/stores/projects";
 import { useSearchStore } from "@/stores/search";
 import { useSystemStore } from "@/stores/system";
 import { useUiStore } from "@/stores/ui";
+import { useWorkspacesStore } from "@/stores/workspaces";
 
 import AppRail from "./AppRail.vue";
 import AppSidebar from "./AppSidebar.vue";
@@ -28,6 +31,9 @@ const contexts = useContextsStore();
 const projects = useProjectsStore();
 const { live } = useLiveEvents();
 const search = useSearchStore();
+const packages = usePackagesStore();
+const workspaces = useWorkspacesStore();
+usePackagesSync();
 const { palette, help } = useShortcuts({
   toggleSidebar: () => (ui.sidebarCollapsed = !ui.sidebarCollapsed),
   focusSearch: () => {
@@ -40,6 +46,16 @@ onMounted(async () => {
   await Promise.all([system.load(), contexts.load()]);
   await projects.load();
 });
+
+// the first visit to Packages scans (a server that has the feature off answers 403,
+// which the store turns into the "turned off" screen)
+watch(
+  () => workspaces.currentId,
+  (id) => {
+    if (id === "packages") void packages.load();
+  },
+  { immediate: true },
+);
 
 // a different context shows different containers
 watch(

@@ -232,6 +232,16 @@ export interface TerminalInfo {
     state: "running" | "exited";
     exit_code?: number;
     attached: boolean;
+    /** "exec" (a shell in a container) or "script" (a package script on the host) */
+    kind?: "exec" | "script";
+    /** script sessions: ids of the package scan and what the tab shows */
+    repo?: string;
+    repo_name?: string;
+    package?: string;
+    tool?: string;
+    script?: string;
+    title?: string;
+    dir?: string;
 }
 
 export interface TerminalOpenRequest {
@@ -290,13 +300,18 @@ export interface ServerSettings {
     sync_cli: boolean;
     scan_depth: number;
     max_scan_depth: number;
+    /** the Packages workspace (scripts run on this machine) is on */
+    packages_enabled: boolean;
     /** "" when `docker compose version` is unavailable */
     compose_version: string;
     config_path: string;
 }
 
 export type ServerSettingsPatch = Partial<
-    Pick<ServerSettings, "default_context" | "scan_depth" | "sync_cli">
+    Pick<
+        ServerSettings,
+        "default_context" | "scan_depth" | "sync_cli" | "packages_enabled"
+    >
 >;
 
 export interface UpdateStatus {
@@ -312,4 +327,63 @@ export interface UpdateStatus {
     managed: boolean;
     /** set instead of the rest once an update is on disk and a restart is pending */
     installed?: string;
+}
+
+export interface PackageScript {
+    name: string;
+    label: string;
+    /** the exact command line that runs, for display only */
+    command: string;
+    body?: string;
+    runnable: boolean;
+}
+
+export interface PackageTool {
+    /** npm | composer | artisan | python | flutter | dart | cargo | go | make */
+    id: string;
+    /** what the UI calls it: pnpm, Composer, uv, ... */
+    label: string;
+    file: string;
+    manager?: string;
+    info?: string;
+    bin: string;
+    installed: boolean;
+    scripts: PackageScript[];
+    install?: string;
+    problem?: string;
+    note?: string;
+}
+
+export interface PackageUnit {
+    id: string;
+    dir: string;
+    /** "." for the repository root, else relative to it */
+    rel: string;
+    tools: PackageTool[];
+}
+
+export interface PackageRepo {
+    id: string;
+    name: string;
+    dir: string;
+    root: string;
+    git: boolean;
+    branch?: string;
+    tools: string[];
+    script_count: number;
+    packages: PackageUnit[];
+}
+
+export interface Toolchain {
+    bin: string;
+    installed: boolean;
+    version?: string;
+}
+
+export interface PackagesView {
+    repos: PackageRepo[];
+    tool_counts: Record<string, number>;
+    toolchains: Toolchain[];
+    scanned_at: string;
+    roots: number;
 }

@@ -70,6 +70,11 @@ export const router = createRouter({
             component: () => import("@/pages/PackagesPage.vue"),
         },
         {
+            path: "/packages/:repo",
+            name: "packages-repo",
+            component: () => import("@/pages/PackagesRepoPage.vue"),
+        },
+        {
             path: "/settings",
             name: "settings",
             component: () => import("@/pages/SettingsPage.vue"),

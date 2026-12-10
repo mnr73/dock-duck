@@ -12,6 +12,7 @@ import {
     workspaceFor,
 } from "@/utils/workspaces";
 
+import { usePackagesStore } from "./packages";
 import { useProjectsStore } from "./projects";
 
 export interface WorkspaceTab extends WorkspaceDef {
@@ -33,6 +34,7 @@ export interface WorkspaceTab extends WorkspaceDef {
 export const useWorkspacesStore = defineStore("workspaces", () => {
     const router = useRouter();
     const projects = useProjectsStore();
+    const packages = usePackagesStore();
 
     const currentId = ref<WorkspaceId>("docker");
     const lastPath = ref<Partial<Record<WorkspaceId, string>>>({});
@@ -74,6 +76,14 @@ export const useWorkspacesStore = defineStore("workspaces", () => {
                     : projects.runningContainers > 0
                       ? "Everything is running"
                       : "Nothing is running";
+            }
+            if (w.id === "packages" && packages.loaded) {
+                tab.count = String(packages.repos.length);
+                tab.tone = packages.runningCount > 0 ? "ok" : null;
+                tab.note =
+                    packages.runningCount > 0
+                        ? `${packages.runningCount} ${packages.runningCount === 1 ? "script" : "scripts"} running`
+                        : "";
             }
             return tab;
         }),

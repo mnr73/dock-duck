@@ -44,6 +44,11 @@ watch(
   },
 );
 
+// the terminal is dark in every theme, so these do not follow the theme's colours
+const NEUTRAL = "bg-white/5 text-[#b4b4ae]";
+const DANGER = "bg-[#1a0e0e] text-[#ff8f8f]";
+const WARN = "bg-[#1f1a0c] text-[#f2c672]";
+
 const banner = computed(() => {
   switch (t.state.value) {
     case "exited": {
@@ -54,23 +59,23 @@ const banner = computed(() => {
           ? "Session ended."
           : `Session ended with exit code ${code ?? "?"}.`,
         // a failure (docker error, crashed command) must stand out from a normal exit
-        tone: ok ? "bg-raised/40 text-muted" : "bg-danger-bg text-err-fg",
+        tone: ok ? NEUTRAL : DANGER,
       };
     }
     case "taken":
       return {
         text: "This terminal is open in another tab or window, which now controls it.",
-        tone: "bg-warn/10 text-warn-fg",
+        tone: WARN,
       };
     case "gone":
       return {
         text: "This session no longer exists (DockDuck was restarted, which ends its shells).",
-        tone: "bg-raised/40 text-muted",
+        tone: NEUTRAL,
       };
     case "lost":
       return {
         text: "Connection to DockDuck lost. The shell is still running; reconnecting…",
-        tone: "bg-warn/10 text-warn-fg",
+        tone: WARN,
       };
     default:
       return null;

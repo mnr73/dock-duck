@@ -187,12 +187,17 @@ Design: `doc/design/DockDuck-workspaces.html`, plan: `doc/08-workspaces-packages
 - **Flaky tests found and fixed on the way:** under heavy CPU load the existing `TestSlowViewerIsDroppedNotBlocking` failed about 1 in 6 (on the OLD code as well: the PTY reader reads bigger gulps on a busy machine, so fewer chunks than the viewer buffer holds), and any test that attached after the script already printed missed output that was in the replay. Split the first test (end to end: does not stall; direct: a slow viewer is dropped) and made the readers look at the replay first. Terminal suite: 14 of 14 runs pass with all 14 cores saturated, before 1–3 of 4–8 failed
 - Not done on purpose: the UI (phase 14), the Settings switch (phase 15). Scripts that read stdin interactively work through the terminal socket; a `Terminal here` and `docker › app` target are later
 
-## Phase 14 — Packages UI (2–3 d)
-- [ ] Sidebar: repositories tree grouped by root, tool chips with counts, running badge, search across repos and scripts (grouped results, highlight, `project › tool`, Run/Stop on rows)
-- [ ] Main: header (name, path, git branch), detection chips, **Scripts** list per tool (name, exact command, last result, Run/Stop), Install button, output tabs with `TerminalView`, exit state, stop confirmation for long runners
-- [ ] "Not installed" and "no scripts" states; disabled-feature screen with the Settings link
-- [ ] Status bar v2 filled in
-- **Done when:** in a real browser, `dev` of a Node repo runs, shows colour output, survives a reload, and Stop ends it; the sidebar search finds a script by name; screenshots compared with the design boards 02 and 03 by computed styles, not by eye.
+## Phase 14 — Packages UI (2–3 d) — done
+- [x] Sidebar: repositories grouped by root, tool colour marks, script counts, a running dot, branch, tools and scripts expandable; toolchain filter chips; search over repositories and scripts (grouped `REPOSITORIES · n` / `SCRIPTS · n`, highlight, `repo › tool` line, Run/Stop on every script row, arrow keys, `/` shortcut)
+- [x] Repository page `/packages/:repo`: name, path, branch, detection chips (`file → tool`), scripts per tool and package (name, exact command, last result "✓ done · 3m ago" / "✗ exit 1" / "stopped", Run/Stop), Install button with its command, output tabs with `TerminalView` (colours, replay after reload, exit state, Stop, close). A search result or a link opens the page scrolled to its script (`?tool=&package=&script=`)
+- [x] States: turned off (explanation + warning + switch + Settings link), not scanned, no repositories, repository not found, tool not installed (Run and Install disabled with the reason), broken file (message), no scripts, not runnable
+- [x] Status bar for the workspace: toolchain versions found, tasks running, repos. Workspace tab: repo count and a green dot while something runs
+- [x] Stop asks first when the script has run for a minute or more; closing a running tab says it ends the script
+- [x] Sessions are polled (2.5 s in the workspace, 10 s elsewhere while something runs, never while the feature is off)
+- **Found by looking at it, fixed:** the output tab and the `$ command` strip were dark text on the always-dark terminal in the light theme (the Docker terminal page had the same bug in its "Session ended" banner); the output panel was pushed below the fold in a 980 px window (now side by side from the container width, stacked with an equal share below it); the status bar wrapped at 980 px
+- **Verified in a real browser against the real binary:** turn on from the disabled screen → scan → run `dev` (green output) → reload (tab, row and badge come back, running 1 m) → Stop (confirmation text seen, 2 processes before, 0 after) → a failing script shows `✗ exit 1` → search `lint` → Run from the result → a yarn project shows "yarn not installed" with Run disabled
+- Not in this phase: Settings switch (15), docs (15), Dependencies / Outdated / Env, run target `docker › app`, Open in editor, Terminal here
+- **Done when:** met except the comparison "by computed styles" against boards 02/03, which was done for the output panel contrast and the layout, not for every element
 
 ## Phase 15 — Settings, docs, release v0.2.0 (1 d)
 - [ ] Settings → Packages: the switch with a plain warning, scan depth shared, list of detected toolchains

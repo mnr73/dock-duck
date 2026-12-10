@@ -71,6 +71,7 @@ export { default as IconService } from "~icons/lucide/box";
 /** A running container instance */
 export { default as IconContainer } from "~icons/lucide/container";
 /** Packages workspace: repositories and their scripts */
+export { default as IconBranch } from "~icons/lucide/git-branch";
 export { default as IconPackages } from "~icons/lucide/package";
 /** Databases workspace (not built yet) */
 export { default as IconDatabases } from "~icons/lucide/database";

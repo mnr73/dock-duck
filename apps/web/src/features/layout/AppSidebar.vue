@@ -8,6 +8,9 @@ import { IconAdd, IconRefresh, IconSidebarClose } from "@/icons";
 import IconBtn from "@/components/ui/IconBtn.vue";
 import Spinner from "@/components/ui/Spinner.vue";
 
+import PackagesSidebar from "@/features/packages/PackagesSidebar.vue";
+
+import { usePackagesStore } from "@/stores/packages";
 import { useProjectsStore } from "@/stores/projects";
 import { useSearchStore } from "@/stores/search";
 import { useUiStore } from "@/stores/ui";
@@ -17,13 +20,25 @@ import ProjectTree from "./ProjectTree.vue";
 import SidebarSearch from "./SidebarSearch.vue";
 
 const projects = useProjectsStore();
+const packages = usePackagesStore();
 const ui = useUiStore();
 const search = useSearchStore();
 const workspaces = useWorkspacesStore();
 const searching = computed(() => search.query.trim().length > 0);
 
-const lastScan = computed(() => projects.lastScan ?? new Date());
+const inPackages = computed(() => workspaces.currentId === "packages");
+const lastScan = computed(() =>
+  inPackages.value
+    ? packages.view
+      ? new Date(packages.view.scanned_at)
+      : new Date()
+    : (projects.lastScan ?? new Date()),
+);
 const ago = useTimeAgo(lastScan);
+const scanning = computed(() =>
+  inPackages.value ? packages.loading : projects.loading,
+);
+const rescan = () => (inPackages.value ? packages.rescan() : projects.rescan());
 </script>
 
 <template>
@@ -48,10 +63,10 @@ const ago = useTimeAgo(lastScan);
         <IconBtn
           label="Rescan roots"
           size="sm"
-          :disabled="projects.loading"
-          @click="projects.rescan()"
+          :disabled="scanning"
+          @click="rescan()"
         >
-          <Spinner v-if="projects.loading" class="size-4" />
+          <Spinner v-if="scanning" class="size-4" />
           <IconRefresh v-else class="size-4" />
         </IconBtn>
         <RouterLink
@@ -76,12 +91,7 @@ const ago = useTimeAgo(lastScan);
       <SidebarSearch />
     </template>
 
-    <div
-      v-if="workspaces.currentId === 'packages'"
-      class="min-h-0 flex-1 overflow-y-auto p-4 text-[12px] text-muted"
-    >
-      Repositories and their scripts will be listed here.
-    </div>
+    <PackagesSidebar v-if="workspaces.currentId === 'packages'" />
     <div v-else-if="!searching" class="min-h-0 flex-1 overflow-y-auto">
       <p
         v-if="projects.error"
@@ -115,11 +125,23 @@ const ago = useTimeAgo(lastScan);
       <span class="text-[12px] font-medium">
         {{ projects.roots.length }}
         {{ projects.roots.length === 1 ? "root" : "roots" }} ·
-        {{ projects.projects.length }}
-        {{ projects.projects.length === 1 ? "project" : "projects" }}
+        <template v-if="inPackages">
+          {{ packages.repos.length }}
+          {{ packages.repos.length === 1 ? "repo" : "repos" }}
+        </template>
+        <template v-else>
+          {{ projects.projects.length }}
+          {{ projects.projects.length === 1 ? "project" : "projects" }}
+        </template>
       </span>
       <span class="text-[11.5px] text-muted">{{
-        projects.lastScan ? `Last scan ${ago}` : "Scanned at startup"
+        inPackages
+          ? packages.view
+            ? `Last scan ${ago}`
+            : "Not scanned yet"
+          : projects.lastScan
+            ? `Last scan ${ago}`
+            : "Scanned at startup"
       }}</span>
     </RouterLink>
   </aside>
