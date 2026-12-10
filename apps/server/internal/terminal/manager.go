@@ -3,6 +3,7 @@ package terminal
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"sort"
 	"sync"
 	"sync/atomic"
@@ -21,6 +22,8 @@ const (
 // Manager owns all terminal sessions of the server.
 type Manager struct {
 	spawn Spawner
+	// spawnHost starts commands on this machine (scripts); SpawnHost unless a test replaced it.
+	spawnHost HostSpawner
 
 	mu       sync.Mutex
 	sessions map[string]*Session
@@ -35,7 +38,7 @@ func (m *Manager) ShuttingDown() bool { return m.closing.Load() }
 
 // NewManager starts the reaper; call Close on shutdown to kill every session.
 func NewManager(spawn Spawner) *Manager {
-	m := &Manager{spawn: spawn, sessions: map[string]*Session{}, stop: make(chan struct{})}
+	m := &Manager{spawn: spawn, spawnHost: SpawnHost, sessions: map[string]*Session{}, stop: make(chan struct{})}
 	go m.reap()
 	return m
 }
@@ -83,6 +86,69 @@ func (m *Manager) OpenTagged(meta Meta, build func(id string) (argv []string, di
 	}
 	m.mu.Lock()
 	m.sessions[s.id] = s
+	m.mu.Unlock()
+	return s, nil
+}
+
+// SetHostSpawner replaces how scripts are started (tests).
+func (m *Manager) SetHostSpawner(h HostSpawner) { m.spawnHost = h }
+
+// MaxScripts bounds the scripts running at the same time. They count towards
+// MaxSessions as well.
+const MaxScripts = 8
+
+// ErrTooManyScripts is returned when MaxScripts scripts are already running.
+var ErrTooManyScripts = errors.New("too many scripts are running; stop one first")
+
+// ErrAlreadyRunning is returned when the same script is already running.
+var ErrAlreadyRunning = errors.New("this script is already running")
+
+// OpenHost starts a command on this machine as a script session. The command line
+// has to come from the server's own detection, never from a client. A script that
+// is already running (same repo, package, tool and script) is not started twice.
+func (m *Manager) OpenHost(meta Meta, spec HostSpec, cols, rows uint16) (*Session, error) {
+	if cols < 2 || cols > 1000 {
+		cols = 120
+	}
+	if rows < 1 || rows > 1000 {
+		rows = 30
+	}
+	meta.Kind = KindScript
+	id := newID()
+	spec.Marker = id
+	spec.Env = append(append([]string(nil), spec.Env...), "DOCKDUCK_RUN="+id)
+
+	m.mu.Lock()
+	if len(m.sessions) >= MaxSessions {
+		m.mu.Unlock()
+		return nil, ErrTooMany
+	}
+	running := 0
+	for _, s := range m.sessions {
+		s.mu.Lock()
+		live := !s.exited
+		s.mu.Unlock()
+		if s.meta.Kind != KindScript || !live {
+			continue
+		}
+		running++
+		if s.meta.Repo == meta.Repo && s.meta.Package == meta.Package && s.meta.Tool == meta.Tool && s.meta.Script == meta.Script {
+			m.mu.Unlock()
+			return nil, ErrAlreadyRunning
+		}
+	}
+	if running >= MaxScripts {
+		m.mu.Unlock()
+		return nil, ErrTooManyScripts
+	}
+	// started under the lock: two clicks on Run must not both pass the check above
+	p, err := m.spawnHost(spec, cols, rows)
+	if err != nil {
+		m.mu.Unlock()
+		return nil, err
+	}
+	s := newSession(id, meta, p, cols, rows, ReplayBytes)
+	m.sessions[id] = s
 	m.mu.Unlock()
 	return s, nil
 }

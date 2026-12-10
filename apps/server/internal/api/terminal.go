@@ -55,7 +55,7 @@ func (h *dockerHandlers) openTerminal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	meta := terminal.Meta{Project: p.ID, ProjectName: p.Name, Service: body.Service, Container: container,
+	meta := terminal.Meta{Kind: terminal.KindExec, Project: p.ID, ProjectName: p.Name, Service: body.Service, Container: container,
 		User: body.User, Shell: body.Shell, Command: body.Command}
 	s, err := h.Terminals.OpenTagged(meta, func(id string) ([]string, string, func(), error) {
 		args, display, err := terminal.BuildExecArgs(ctxName, container, id, body.Request)

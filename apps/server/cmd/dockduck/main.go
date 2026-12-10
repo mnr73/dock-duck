@@ -96,6 +96,14 @@ func run(addr, cfgPath string) error {
 
 	terminals := terminal.NewManager(terminal.SpawnPTY)
 	restart := make(chan struct{}, 1)
+	// scripts run with the PATH of the user's own terminal; asked once, in the background,
+	// and only when the feature is on (it runs the user's shell start-up files)
+	userPath := &packages.UserPath{Base: os.Getenv("PATH")}
+	pkgs := &packages.Service{Store: store, Path: userPath}
+	if store.Get().Settings.PackagesEnabled {
+		userPath.Warm()
+	}
+
 	srv := &http.Server{
 		Addr: addr,
 		Handler: api.New(api.Deps{
@@ -107,7 +115,7 @@ func run(addr, cfgPath string) error {
 			Jobs:       jobs.New(docker),
 			Events:     events.New(docker),
 			Ports:      &ports.Service{Docker: docker},
-			Packages:   &packages.Service{Store: store},
+			Packages:   pkgs,
 			Streamer:   docker,
 			Stdin:      docker,
 			Runner:     docker,

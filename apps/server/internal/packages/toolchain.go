@@ -68,12 +68,13 @@ func (s *Service) toolchainsLocked(ctx context.Context) []Toolchain {
 	}
 	out := make([]Toolchain, len(probes))
 	var wg sync.WaitGroup
-	run := s.exec()
+	run := s.exec(ctx)
+	path, _ := s.pathFor(ctx)
 	for i, p := range probes {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			out[i] = probe(ctx, run, p.bin, p.args)
+			out[i] = probe(ctx, run, path, p.bin, p.args)
 		}()
 	}
 	wg.Wait()
@@ -84,9 +85,9 @@ func (s *Service) toolchainsLocked(ctx context.Context) []Toolchain {
 // probe says whether bin is installed and which version it reports. A program that
 // exists but fails or prints nothing useful still counts as installed: the user can
 // run it, we just cannot name the version.
-func probe(ctx context.Context, run Exec, bin string, args []string) Toolchain {
+func probe(ctx context.Context, run Exec, path, bin string, args []string) Toolchain {
 	t := Toolchain{Bin: bin}
-	if _, err := exec.LookPath(bin); err != nil {
+	if LookIn(path, bin) == "" {
 		return t
 	}
 	t.Installed = true

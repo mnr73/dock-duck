@@ -95,8 +95,11 @@ type Result struct {
 // request) and again whenever the roots or the scan depth changed.
 type Service struct {
 	Store *config.Store
-	// Exec runs `<tool> --version`. nil = the real thing.
+	// Exec runs `<tool> --version`. nil = the real thing, with the PATH scripts use.
 	Exec Exec
+	// Path is the PATH scripts run with (the user's shell PATH, resolved once). nil =
+	// the server's own PATH.
+	Path *UserPath
 	// Now is the clock (tests).
 	Now func() time.Time
 
@@ -118,11 +121,20 @@ func (s *Service) now() time.Time {
 	return time.Now()
 }
 
-func (s *Service) exec() Exec {
+func (s *Service) exec(ctx context.Context) Exec {
 	if s.Exec != nil {
 		return s.Exec
 	}
-	return RealExec
+	path, _ := s.pathFor(ctx)
+	return ExecWithPath(path)
+}
+
+// Warm starts looking up the PATH scripts use, so the first request does not wait
+// for the user's shell. Safe to call any number of times.
+func (s *Service) Warm() {
+	if s.Path != nil {
+		s.Path.Warm()
+	}
 }
 
 // Get returns the last scan, scanning first when there is none or when the roots or

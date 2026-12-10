@@ -86,6 +86,9 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if body.PackagesEnabled != nil {
 			c.Settings.PackagesEnabled = *body.PackagesEnabled
+			if *body.PackagesEnabled && h.Packages != nil {
+				h.Packages.Warm()
+			}
 		}
 		if body.ScanDepth != nil && *body.ScanDepth != c.Settings.ScanDepth {
 			c.Settings.ScanDepth = *body.ScanDepth

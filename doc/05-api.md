@@ -109,3 +109,19 @@ A **repo** is `{id, name, dir, root, git, branch?, tools[], script_count, packag
 
 The Node manager is the package's own `packageManager` field, then its own lockfile, then the same two at its workspace root (inside the repository), then npm. Make targets are read from the file text, Artisan and Flutter/Rust/Go commands are fixed lists.
 
+### Running scripts
+All of these are behind `packages_enabled` too (403 `packages_disabled`). The client names a script **only by ids from the last scan**; the server builds the command from what it detected and fixed templates, re-reading the package's files first, so a script that was removed since the scan cannot run. A request body or URL segment can never carry a command: unusual names are listed but not runnable.
+
+| | |
+|---|---|
+| `POST /packages/{repo}/{pkg}/{tool}/scripts/{script}/run` | body optional `{cols, rows}`. 201 session info (`kind:"script"`, `display`, `repo`, `package`, `tool`, `script`, `title`, `dir`, `state`). 404 `script_not_found`, 422 `not_runnable` (pip entry point, unusual name) or `not_installed` (names the program), 409 `already_running` (the same script), 429 `too_many` (8 scripts at once, 16 sessions) |
+| `POST /packages/{repo}/{pkg}/{tool}/install` | the tool's dependency install (`pnpm install`, `composer install`, `cargo fetch`, ...); same answers; the script name is `install` |
+| `GET /packages/running` | the script sessions (running and recently finished) |
+| `POST /packages/running/{id}/stop` | Ctrl+C for the whole process tree. 202 while it ends, 200 when it already ended, 404 for an unknown or non-script session |
+| `GET /ws/v1/terminals/{id}` | the output and keyboard of a script, the same socket as container terminals (replay after reload, one viewer at a time, colours, interactive input) |
+| `GET /terminals`, `DELETE /terminals/{id}` | list every session (the `kind` field is `exec` or `script`) and close one (kills what is left) |
+
+Stop sends SIGINT to the process group, SIGTERM after 5 s, SIGKILL after another 5 s, and also ends processes that left the group (`setsid`, daemons) by their `DOCKDUCK_RUN` environment marker (Linux). Exit code is the shell's: 130 after Ctrl+C, 128+n for a signal. A closed session or a stopping server ends the tree too.
+
+Scripts run with the PATH of the user's interactive login shell, asked **once** (`$SHELL -ilc`, 8 s limit, cached), falling back to the server's PATH; the same PATH decides which tools count as installed. The service manager's variables (`INVOCATION_ID`, `NOTIFY_SOCKET`, ...) are removed from the script's environment.
+

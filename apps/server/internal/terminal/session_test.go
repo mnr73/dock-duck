@@ -29,6 +29,14 @@ func collect(t *testing.T, a *Attachment, until string, d time.Duration) string 
 	}
 }
 
+// replayHas reports whether the session already printed want. A script that is quicker
+// than the test has its first lines in the replay buffer, never on the viewer's channel.
+func replayHas(s *Session, want string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.Contains(string(s.ring.bytes()), want)
+}
+
 func openSh(t *testing.T, m *Manager, script string) *Session {
 	t.Helper()
 	s, err := m.Open(Meta{Service: "x"}, []string{"sh", "-c", script}, 80, 24)
@@ -45,7 +53,10 @@ func TestInteractiveEchoAndArrowKeysReachTheProgram(t *testing.T) {
 	// arrive untouched (a cooked terminal or a line-based pipe would swallow/alter them)
 	s := openSh(t, m, "stty raw -echo; echo READY; exec cat -v")
 	_, a := s.Attach()
-	collect(t, a, "READY", 5*time.Second) // keys sent earlier would still hit the cooked line discipline
+	// READY may already be in the replay when the script was quicker than the test
+	if !replayHas(s, "READY") {
+		collect(t, a, "READY", 5*time.Second) // keys sent earlier would still hit the cooked line discipline
+	}
 	_ = s.Write([]byte("\x1b[A\x1b[B\x1b[C\x1b[D\x1bOH\x7f\x03"))
 	out := collect(t, a, "^C", 5*time.Second)
 	if !strings.Contains(out, "^[[A") { // the marker above may not include everything yet
@@ -81,7 +92,9 @@ func TestReattachReplaysAndKeepsRunning(t *testing.T) {
 	defer m.Shutdown()
 	s := openSh(t, m, "echo first; read x; echo got:$x; sleep 5")
 	_, a1 := s.Attach()
-	collect(t, a1, "first", 5*time.Second)
+	if !replayHas(s, "first") {
+		collect(t, a1, "first", 5*time.Second)
+	}
 	s.Detach(a1) // the browser tab is closed
 	time.Sleep(100 * time.Millisecond)
 	if s.Info().State != "running" || s.Info().Attached {
@@ -147,27 +160,58 @@ func TestExitCodeAndKeptAfterExit(t *testing.T) {
 	}
 }
 
-func TestSlowViewerIsDroppedNotBlocking(t *testing.T) {
+// A viewer that never reads must not stall the process that writes. How many chunks
+// the PTY reader produces depends on machine load (a busy machine reads bigger
+// gulps), so the end-to-end case below only asserts what holds either way, and the
+// dropping itself is checked by feeding the session chunks directly.
+func TestSlowViewerDoesNotStallTheProcess(t *testing.T) {
 	m := NewManager(SpawnPTY)
 	defer m.Shutdown()
 	s := openSh(t, m, "i=0; while [ $i -lt 6000 ]; do echo line-$i-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx; i=$((i+1)); done; echo END")
-	_, a := s.Attach() // never reads
+	_, _ = s.Attach() // never reads
 	select {
 	case <-s.Done():
 	case <-time.After(15 * time.Second):
 		t.Fatal("a viewer that does not read must not stall the process")
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for a.Reason() != "slow" && time.Now().Before(deadline) {
-		time.Sleep(20 * time.Millisecond)
-	}
-	if a.Reason() != "slow" {
-		t.Errorf("reason %q", a.Reason())
-	}
 	replay, _ := s.Attach()
 	if !strings.Contains(string(replay), "END") {
 		t.Error("the output is still in the replay buffer")
 	}
+}
+
+func TestSlowViewerIsDropped(t *testing.T) {
+	m := NewManager(SpawnPTY)
+	defer m.Shutdown()
+	s := openSh(t, m, "sleep 30")
+	_, a := s.Attach() // never reads
+	// more chunks than the viewer's buffer holds, however fast the machine is
+	for i := 0; i < 2000 && a.Reason() != "slow"; i++ {
+		s.emit([]byte("line\n"))
+	}
+	if a.Reason() != "slow" {
+		t.Fatalf("reason %q", a.Reason())
+	}
+	select {
+	case <-drain(a.C):
+	case <-time.After(2 * time.Second):
+		t.Error("a dropped viewer's channel ends")
+	}
+	// it can come back and gets everything from the replay buffer
+	if replay, _ := s.Attach(); !strings.Contains(string(replay), "line") {
+		t.Error("a re-attach replays the output")
+	}
+}
+
+// drain empties what is buffered in c and returns a channel that is closed once c is.
+func drain(c <-chan []byte) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		for range c {
+		}
+		close(done)
+	}()
+	return done
 }
 
 func TestCloseKillsTheProcessAndLimit(t *testing.T) {

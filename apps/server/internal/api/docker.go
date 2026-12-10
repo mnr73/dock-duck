@@ -53,13 +53,16 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 		mux.HandleFunc("POST /api/v1/projects/{id}/files/{fid}/validate", h.validateFile)
 		mux.HandleFunc("GET /api/v1/projects/{id}/env", h.readEnv)
 	}
-	if d.Terminals != nil && d.Runner != nil {
-		mux.HandleFunc("POST /api/v1/projects/{id}/terminals", h.openTerminal)
-		mux.HandleFunc("POST /api/v1/projects/{id}/terminals/system", h.openSystemTerminal)
-		mux.HandleFunc("GET /api/v1/terminals/system", h.systemTerminalInfo)
+	if d.Terminals != nil {
+		// sessions of every kind: the container shells and the scripts of the Packages tab
 		mux.HandleFunc("GET /api/v1/terminals", h.listTerminals)
 		mux.HandleFunc("DELETE /api/v1/terminals/{id}", h.closeTerminal)
 		mux.HandleFunc("GET /ws/v1/terminals/{id}", h.terminalStream)
+		if d.Runner != nil {
+			mux.HandleFunc("POST /api/v1/projects/{id}/terminals", h.openTerminal)
+			mux.HandleFunc("POST /api/v1/projects/{id}/terminals/system", h.openSystemTerminal)
+			mux.HandleFunc("GET /api/v1/terminals/system", h.systemTerminalInfo)
+		}
 	}
 	if d.Updater != nil {
 		mux.HandleFunc("GET /api/v1/update", h.updateStatus)
@@ -77,6 +80,12 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 		mux.HandleFunc("GET /api/v1/packages", h.requirePackages(h.listPackages))
 		mux.HandleFunc("POST /api/v1/packages/rescan", h.requirePackages(h.rescanPackages))
 		mux.HandleFunc("GET /api/v1/packages/{repo}", h.requirePackages(h.getPackageRepo))
+		if d.Terminals != nil {
+			mux.HandleFunc("POST /api/v1/packages/{repo}/{pkg}/{tool}/scripts/{script}/run", h.requirePackages(h.runScript))
+			mux.HandleFunc("POST /api/v1/packages/{repo}/{pkg}/{tool}/install", h.requirePackages(h.installPackage))
+			mux.HandleFunc("GET /api/v1/packages/running", h.requirePackages(h.scriptSessions))
+			mux.HandleFunc("POST /api/v1/packages/running/{id}/stop", h.requirePackages(h.stopScript))
+		}
 	}
 
 	if d.Events != nil {

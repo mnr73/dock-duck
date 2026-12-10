@@ -26,7 +26,9 @@ type Spawner func(argv []string, cols, rows uint16) (Process, error)
 
 // Meta describes what a session is attached to (for the UI).
 type Meta struct {
-	Project     string `json:"project"` // project id
+	// Kind is KindExec (a shell in a container, the default) or KindScript.
+	Kind        string `json:"kind"`
+	Project     string `json:"project"` // project id (exec sessions)
 	ProjectName string `json:"project_name"`
 	Service     string `json:"service"`
 	Container   string `json:"container"`
@@ -35,6 +37,16 @@ type Meta struct {
 	Command     string `json:"command"` // "" = an interactive shell
 	// Display is the equivalent command to run by hand.
 	Display string `json:"display"`
+
+	// Script sessions: what runs and where. Repo/Package/Tool/Script are ids of the
+	// last package scan; Title is what the tab shows ("pnpm dev").
+	Repo     string `json:"repo,omitempty"`
+	RepoName string `json:"repo_name,omitempty"`
+	Package  string `json:"package,omitempty"`
+	Tool     string `json:"tool,omitempty"`
+	Script   string `json:"script,omitempty"`
+	Title    string `json:"title,omitempty"`
+	Dir      string `json:"dir,omitempty"`
 }
 
 // Info is the JSON view of a session.
@@ -213,6 +225,23 @@ func (s *Session) Exit() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.exitCode
+}
+
+// Stop asks a script to end the way Ctrl+C would, then harder if it does not. It is a
+// no-op for a session that cannot be stopped politely (a container shell) or has ended.
+func (s *Session) Stop() bool {
+	st, ok := s.p.(Stopper)
+	if !ok {
+		return false
+	}
+	s.mu.Lock()
+	exited := s.exited
+	s.mu.Unlock()
+	if exited {
+		return false
+	}
+	st.Stop()
+	return true
 }
 
 // Info returns the JSON view.
