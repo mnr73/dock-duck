@@ -207,7 +207,17 @@ Design: `doc/design/DockDuck-workspaces.html`, plan: `doc/08-workspaces-packages
 - [x] Production-binary audit (real binary, password set, no mocks): no login → 401 on every route; logged in, feature off → 403 `packages_disabled` on every route; turning it on without the CSRF token or from a foreign Origin → 403 and it stays off; run without CSRF or from a foreign Origin → 403; a script named `bad;touch /tmp/pwned15` is listed, answers 422 `not_runnable`, and the file is not created; the output WebSocket: no cookie 401, foreign Origin 403, good 101 with the output and without the service manager's `INVOCATION_ID`; turning it off with `dev` running: 2 processes → 0, `/packages/running` 403, the old session's socket 404, `/terminals` lists no script
 - **Found while writing the docs:** my own security text claimed the only thing executed outside a Run is `<tool> --version`; the login shell that reads the PATH also runs once, and runs the user's start-up files. Docs now say so
 - **Not done by me, on purpose:** the tag and push (`v0.2.0`) and the check that an install updated from v0.1.x through Settings → Updates shows the new tabs: both need the release to exist
-- **Done when:** a fresh install updated from v0.1.x through Settings → Updates shows the new tabs: *waits for the release*
+- [x] **Done when:** v0.1.1 from the release, Settings → Updates → "Update to v0.2.0": restarted as v0.2.0 with the Docker | Packages tabs (checked on the published release). CI first failed on a racy test (`setsid` child checked once); fixed in 06d24c7 before tagging
+
+## Phases 16–22 — Git workspace (planned, not started)
+Plan, measurements and decisions: `doc/09-git.md`. Waits for the user's answers to its open questions.
+- 16 Git backend: overview and reading (hardened read commands, hostile-config tests)
+- 17 Git tab: one-glance overview of every repository
+- 18 Changes and commit (diff viewer, stage hunks, commit with hooks)
+- 19 History graph (Git Graph style)
+- 20 Branches, remotes, fetch/pull/push, stash, merge/rebase start
+- 21 GitLens-style reading (file history, blame, activity)
+- 22 Settings, docs, audit, release v0.3.0
 
 ## Later / ideas
 Multi-host agent mode, image/volume/network pages, compose templates, project groups/tags, notifications on unhealthy, Podman support.
