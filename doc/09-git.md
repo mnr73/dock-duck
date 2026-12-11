@@ -43,7 +43,7 @@ Conclusion: the git CLI is fast enough to rescan everything on demand; no index 
 ## What the user gets (by phase)
 
 ### Phase 16 — Git backend: overview and reading (1.5 d)
-`internal/git`: runner (argv, timeouts, the S2 `-c` flags, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`), overview of every repository in parallel (8 at a time): branch, upstream, ahead/behind, staged/unstaged/untracked/conflict counts, stash count, last commit (hash, subject, author, time), detached/rebase/merge in progress, dubious ownership. Repo detail: changed files with status, the file diff (working tree, index, a commit), log page with parents and refs, branches (local/remote, tracking, merged), tags, stashes, remotes (URL masked). API `GET /git`, `GET /git/{repo}`, `…/status`, `…/diff`, `…/log?after=&limit=`, `…/commits/{sha}`, `…/branches`. Tests on throwaway repos built in `t.TempDir()`, including a hostile `.git/config` (fsmonitor/pager/diff.external) that must not execute.
+`internal/git`: runner (argv, timeouts, the S2 `-c` flags, `LC_ALL=C`, `GIT_TERMINAL_PROMPT=0`), overview of every repository in parallel (8 at a time): branch, upstream, ahead/behind, staged/unstaged/untracked/conflict counts, stash count, last commit (hash, subject, author, time), detached/rebase/merge in progress, dubious ownership. Repo detail: changed files with status, the file diff (working tree, index, a commit), log page with parents and refs, branches (local/remote, tracking, merged), tags, stashes, remotes (URL masked). Behind/ahead against a base branch (default branch, `develop`, or the upstream; per repo override). API `GET /git`, `GET /git/{repo}`, `…/status`, `…/diff`, `…/log?after=&limit=`, `…/commits/{sha}`, `…/branches`. Tests on throwaway repos built in `t.TempDir()`, including a hostile `.git/config` (fsmonitor/pager/diff.external) that must not execute.
 
 ### Phase 17 — Git tab: the one-glance overview (1.5 d)
 Top tab **Git** with a count of repos needing attention. Main view = a card/table of all repositories: name, path, branch chip, ↑ahead ↓behind, a change bar (staged/modified/untracked/conflict), last commit time and subject, stash badge, warnings (no upstream, detached, mid-rebase, dubious ownership). Filters (dirty, ahead, behind, no upstream), sort (recent, name, most changes), sidebar search shared with the other tabs, Alt+K entries. Status bar: repos dirty / ahead / behind. Refresh on focus and on an interval while visible (local only, no fetch).
@@ -67,9 +67,32 @@ Settings → Git (the switch, auto-fetch interval off by default, the identity g
 
 Clone/init new repos, resolving conflicts in a 3-way editor, interactive rebase, cherry-pick UI, submodules/LFS management, pull requests / GitHub-Gitea API, signing setup. Each can be a later phase.
 
+## Design (Claude Design v3, `doc/design/DockDuck-git.html`)
+
+Boards in page order (checked against the titles): 01 Git overview · 01b Overview at 1024 · 02 Repository: Changes & commit · 03 Repository: History graph · 04 Branches, stashes, push panel, terminal · 05 Settings → Git · 05b Git tab read-only · Components (parts and empty states) · Component: Repository header. Shared parts: `WsTopBar`, `WsSidebar`, `WsStatus`, `GitRepoHeader`, `GitOverview`.
+
+| Board | Phase |
+|---|---|
+| 01, 01b, 05b, empty states, sidebar, status bar | 17 |
+| 02 (changes, diff, stage hunk, commit box with hook states, rebase/conflict banner) | 18 |
+| 03 (graph, refs, commit panel, compare, commit menu) | 19 |
+| 04 (branches, stashes, live push/pull panel with the passphrase prompt, terminal) | 20 |
+| 05 (Settings → Git) | 22 (the write switch itself in 18) |
+
+**Changes to the design (user allowed small fixes; the logo stays ours):**
+- Logo: keep `BrandMark` and the wordmark; the board's logo is not used. Shortcut stays `Alt+K` (the board shows `⌘K`).
+- One colour per state everywhere (sidebar dot = row badge = filter): conflict/merge red, rebasing/detached/changed amber, ahead green, behind blue, fetch failed red, not owned and no upstream grey. The board mixes them (erp-front red dot but amber REBASING badge).
+- Badges in one case (the board mixes `DETACHED` with `fetch failed`): all in the same small-caps style.
+- Overview: the header chips repeat the filter counts; keep the filter row with counts and drop the duplicate chips. Default sort is **Needs attention** (problems, then changes, then ahead/behind, then recent), named as such; the board labels it "Recent activity" but sorts by problems.
+- A clean repo shows no empty change bar (a quiet dash instead).
+- Repository header: drop the disabled **Files · later** tab (nothing behind it).
+- The new idea from the board is kept: **behind/ahead against a base branch** (`vs main  7  12`) next to the upstream counts, with the base chosen in Settings (default branch / develop / upstream) and per repository from the header. Added to phase 16 (backend) and 17.
+- Settings text: "Commits will be **signed** with this name" → "Commits are made with this name" (signing is a different thing). Paths and the git version come from the machine, not the board's `/home/dockduck` sample.
+- Commit menu on board 03 (Checkout, Create branch here, Cherry-pick, Copy hash, Compare with HEAD, Revert, Reset to here): all kept in phase 20; Cherry-pick and Revert are single-commit only, Reset asks soft/mixed/hard with a typed confirmation for hard.
+
 ## Answers (user, 2026-12-11)
 
-1. Design: a Claude Design board is made from the prompt in `doc/design/git-design-prompt.md`; phase 17 waits for it (phase 16 does not).
+1. Design: made by Claude Design from `doc/design/git-design-prompt.md`, saved as `doc/design/DockDuck-git.html` (see Design above).
 2. Reading on by default, writes behind the switch (G3).
 3. Fetch only on click; no interval (G5).
 4. Phase 18 (changes + commit) before phase 19 (graph).

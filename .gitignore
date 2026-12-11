@@ -8,3 +8,5 @@ dist/
 apps/server/internal/webui/dist/*
 !apps/server/internal/webui/dist/.gitkeep
 DockDuck.html
+# Claude Design exports are several MB each: kept on disk, never committed
+doc/design/*.html
