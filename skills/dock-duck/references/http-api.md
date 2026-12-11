@@ -39,3 +39,19 @@ Behind `settings.packages_enabled` (`PUT /settings {"packages_enabled": true}`);
 | `POST /packages/{repo}/{pkg}/{tool}/install` | dependency install |
 | `GET /packages/running`, `POST /packages/running/{id}/stop` | script sessions; Ctrl+C for the tree |
 | WebSocket `/ws/v1/terminals/{id}` | output and keys, as for container terminals |
+
+## Git
+
+Reads always work. Writes answer `403 git_read_only` until `PUT /api/v1/settings {"git_write_enabled": true}`; each write answers `{changes, repo}`.
+
+```sh
+B=http://127.0.0.1:9473/api/v1; H=(-H "X-CSRF-Token: $CSRF" -b jar -H 'Content-Type: application/json')
+curl -s $B/git | jq '.repos[] | {name, branch, ahead, behind, changed}'
+curl -s "$B/git/$REPO/diff?kind=unstaged&path=app/Models/User.php" | jq -r .digest
+curl -s "${H[@]}" -X POST $B/git/$REPO/stage   -d '{"paths":["app/Models/User.php"]}'
+curl -s "${H[@]}" -X POST $B/git/$REPO/hunk    -d '{"path":"app/Models/User.php","index":0,"digest":"<digest>","action":"stage"}'
+curl -s "${H[@]}" -X POST $B/git/$REPO/discard -d '{"paths":["tmp.txt"],"confirm":true}'
+curl -s "${H[@]}" -X POST $B/git/$REPO/commit  -d '{"message":"Fix totals","amend":false}'   # 201 + session; output on /ws/v1/terminals/{id}
+```
+
+`hunk` answers 409 `stale` when the file changed since that diff (nothing applied). `commit` answers 422 `cannot_commit` for nothing staged / empty message / conflicts / no `user.name`.

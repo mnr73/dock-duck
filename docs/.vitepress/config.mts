@@ -35,6 +35,7 @@ export default defineConfig({
                     { text: "Projects and actions", link: "/guide/projects" },
                     { text: "Logs and terminal", link: "/guide/logs-terminal" },
                     { text: "Packages and scripts", link: "/guide/packages" },
+                    { text: "Git", link: "/guide/git" },
                     { text: "Compose and .env", link: "/guide/editors" },
                     { text: "Registries", link: "/guide/registries" },
                     { text: "Settings and shortcuts", link: "/guide/settings" },

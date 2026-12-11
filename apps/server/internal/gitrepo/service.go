@@ -19,6 +19,9 @@ const listTTL = 30 * time.Second
 type Service struct {
 	Store *config.Store
 	Git   Git
+	// Path returns the PATH writes and commit hooks run with (the user's login-shell
+	// PATH, shared with the Packages tab). nil = the server's own.
+	Path func(context.Context) string
 
 	mu    sync.Mutex
 	found []Found

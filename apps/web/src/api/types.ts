@@ -233,7 +233,7 @@ export interface TerminalInfo {
     exit_code?: number;
     attached: boolean;
     /** "exec" (a shell in a container) or "script" (a package script on the host) */
-    kind?: "exec" | "script";
+    kind?: "exec" | "script" | "git";
     /** script sessions: ids of the package scan and what the tab shows */
     repo?: string;
     repo_name?: string;
@@ -518,4 +518,26 @@ export interface GitRepoDetail {
     remotes: GitRemote[];
     commits: number;
     write_enabled: boolean;
+}
+
+export interface GitDiff {
+    path: string;
+    binary: boolean;
+    patch: string;
+    truncated: boolean;
+    digest: string;
+}
+
+export type GitDiffKind =
+    "unstaged" | "staged" | "untracked" | "commit" | "range";
+
+export interface GitWriteAnswer {
+    changes: GitChanges;
+    repo: GitRepo;
+}
+
+export interface GitIdentity {
+    name: string;
+    email: string;
+    scope: string;
 }

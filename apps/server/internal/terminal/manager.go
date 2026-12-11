@@ -113,7 +113,9 @@ func (m *Manager) OpenHost(meta Meta, spec HostSpec, cols, rows uint16) (*Sessio
 	if rows < 1 || rows > 1000 {
 		rows = 30
 	}
-	meta.Kind = KindScript
+	if meta.Kind != KindGit {
+		meta.Kind = KindScript
+	}
 	id := newID()
 	spec.Marker = id
 	spec.Env = append(append([]string(nil), spec.Env...), "DOCKDUCK_RUN="+id)
@@ -128,7 +130,7 @@ func (m *Manager) OpenHost(meta Meta, spec HostSpec, cols, rows uint16) (*Sessio
 		s.mu.Lock()
 		live := !s.exited
 		s.mu.Unlock()
-		if s.meta.Kind != KindScript || !live {
+		if s.meta.Kind != meta.Kind || !live {
 			continue
 		}
 		running++
@@ -193,11 +195,14 @@ func (m *Manager) Close(id string) bool {
 // CloseScripts ends every script session (running or finished) and forgets it. It is
 // what turning the Packages feature off does: nothing started from it may stay
 // reachable. Container shells are not touched. It returns how many were closed.
-func (m *Manager) CloseScripts() int {
+func (m *Manager) CloseScripts() int { return m.CloseKind(KindScript) }
+
+// CloseKind ends every session of one kind (running or finished) and forgets it.
+func (m *Manager) CloseKind(kind string) int {
 	m.mu.Lock()
 	var doomed []*Session
 	for id, s := range m.sessions {
-		if s.meta.Kind == KindScript {
+		if s.meta.Kind == kind {
 			doomed = append(doomed, s)
 			delete(m.sessions, id)
 		}

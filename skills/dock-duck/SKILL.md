@@ -21,6 +21,8 @@ Do not use it to run a single `docker compose` command for the user; just run th
 
 **Packages tab (v0.2.0):** a second workspace that finds the scripts of the repositories under the roots (npm/pnpm/yarn/bun, Composer, Artisan, Make, cargo, go, flutter, uv/poetry) and runs and stops them with live output. **Off by default**: scripts run on the host as the DockDuck user. Details in `references/packages.md`.
 
+**Git tab (after v0.2.0, unreleased):** every repository under the roots at a glance (branch, ↑↓, changes, state); a repository page with diffs (side-by-side/unified), stage/unstage/discard of files **and single hunks**, and commit with the user's hooks shown live. Reading is always on and runs no repository code; **changes are off by default** (Settings → Git, `git_write_enabled`). A commit that "does nothing" usually failed a hook: its output is under the message box. "git does not know who you are" means `git config --global user.name/user.email` is missing for the DockDuck user. A hunk action that says "the file changed since…" is the safety check after an edit outside: the diff reloads, try again.
+
 ## Install and update
 
 ```sh

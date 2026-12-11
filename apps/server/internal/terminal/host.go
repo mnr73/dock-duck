@@ -15,6 +15,7 @@ import (
 const (
 	KindExec   = "exec"   // a shell in a container (docker exec)
 	KindScript = "script" // a command on the machine DockDuck runs on
+	KindGit    = "git"    // a git command (commit with its hooks) or a shell in a repository
 )
 
 // HostSpec is a command to run on this machine, in its own session and process group.

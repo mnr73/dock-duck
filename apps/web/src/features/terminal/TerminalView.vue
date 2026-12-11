@@ -7,7 +7,13 @@ import Btn from "@/components/ui/Btn.vue";
 
 import { useTerminal } from "@/composables/useTerminal";
 
-const props = defineProps<{ id: string; active: boolean; fontSize: number }>();
+const props = defineProps<{
+  id: string;
+  active: boolean;
+  fontSize: number;
+  /** no end-of-session bar: the parent shows the result itself */
+  bare?: boolean;
+}>();
 const emit = defineEmits<{
   state: [state: string, code: number | null];
   title: [title: string];
@@ -111,7 +117,7 @@ defineExpose({
       @click="t.focus()"
     />
     <div
-      v-if="banner"
+      v-if="banner && !(bare && t.state.value === 'exited')"
       class="flex items-center gap-3 border-t border-term-line px-3 py-2 text-[12.5px]"
       :class="banner.tone"
       role="status"

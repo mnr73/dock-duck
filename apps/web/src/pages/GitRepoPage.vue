@@ -7,16 +7,19 @@ import { useIntervalFn, useWindowFocus, whenever } from "@vueuse/core";
 
 import Spinner from "@/components/ui/Spinner.vue";
 
+import ChangesPanel from "@/features/git/ChangesPanel.vue";
 import RepoHeader from "@/features/git/RepoHeader.vue";
 
 import { errorMessage } from "@/api/client";
 import { gitApi } from "@/api/git";
-import type { GitFileChange, GitRepoDetail } from "@/api/types";
+import type { GitRepoDetail, GitWriteAnswer } from "@/api/types";
+import { useGitStore } from "@/stores/git";
 import { useSystemStore } from "@/stores/system";
 import { shortAgo } from "@/utils/git";
 
 const route = useRoute();
 const system = useSystemStore();
+const git = useGitStore();
 const id = computed(() => String(route.params.repo ?? ""));
 
 const detail = ref<GitRepoDetail | null>(null);
@@ -24,18 +27,30 @@ const error = ref("");
 const loading = ref(false);
 const now = shallowRef(new Date());
 
+let again = false;
 async function load() {
-  if (!id.value || loading.value) return;
+  if (!id.value) return;
+  if (loading.value) {
+    again = true; // a write finished while a refresh was running: read once more
+    return;
+  }
   loading.value = true;
   try {
     const d = await gitApi.repo(id.value);
-    if (d.repo.id === id.value) detail.value = d;
+    if (d.repo.id === id.value) {
+      detail.value = d;
+      git.upsert(d.repo);
+    }
     error.value = "";
   } catch (e) {
     error.value = errorMessage(e);
   } finally {
     loading.value = false;
     now.value = new Date();
+    if (again) {
+      again = false;
+      void load();
+    }
   }
 }
 watch(
@@ -74,38 +89,19 @@ const tabs = computed(() => [
   { id: "remotes" as const, label: "Remotes", n: d.value?.remotes.length ?? 0 },
 ]);
 
-const STATUS: Record<GitFileChange["status"], [string, string]> = {
-  M: ["modified", "border-warn/40 bg-warn/10 text-warn-fg"],
-  A: ["added", "border-ok/40 bg-ok/10 text-ok-fg"],
-  D: ["deleted", "border-err/40 bg-err/10 text-err-fg"],
-  R: ["renamed", "border-info/40 bg-info/10 text-info-fg"],
-  C: ["copied", "border-info/40 bg-info/10 text-info-fg"],
-  T: ["type changed", "border-warn/40 bg-warn/10 text-warn-fg"],
-  U: ["conflict", "border-err/40 bg-err/10 text-err-fg"],
-  "?": ["untracked", "border-line bg-raised text-muted"],
-};
-const groups = computed(() => {
-  const c = d.value?.changes;
-  if (!c) return [];
-  return [
-    { title: "Conflicts", files: c.conflicts },
-    { title: "Staged", files: c.staged },
-    { title: "Changes", files: c.unstaged },
-    { title: "Untracked", files: c.untracked },
-  ].filter((g) => g.files.length);
-});
-const split = (p: string) => {
-  const i = p.lastIndexOf("/");
-  return i < 0
-    ? { dir: "", name: p }
-    : { dir: p.slice(0, i + 1), name: p.slice(i + 1) };
-};
+// the sidebar, the top tab and the Overview read the store: keep its row in step
+function applyWrite(a: GitWriteAnswer) {
+  if (!detail.value) return;
+  detail.value = { ...detail.value, changes: a.changes, repo: a.repo };
+  git.upsert(a.repo);
+}
+
 const local = computed(() => d.value?.branches.filter((b) => !b.remote) ?? []);
 const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
+  <div class="flex min-h-full flex-1 flex-col">
     <p
       v-if="error && !d"
       class="m-4 rounded-md border border-danger-line bg-danger-bg p-3 text-[12.5px] text-err-fg"
@@ -120,7 +116,12 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
         :repo="d.repo"
         :branches="d.branches"
         :write-enabled="d.write_enabled"
-        @changed="(r) => (d!.repo = r)"
+        @changed="
+          (r) => {
+            d!.repo = r;
+            git.upsert(r);
+          }
+        "
       />
       <nav
         aria-label="Repository sections"
@@ -153,47 +154,15 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
         >
       </nav>
 
-      <div class="min-h-0 flex-1 overflow-auto">
-        <!-- Changes: the list for now; diffs, staging and committing come in the next phase -->
-        <section v-if="tab === 'changes'" class="max-w-[900px] p-4">
-          <p v-if="!groups.length" class="py-10 text-center text-muted">
-            Working tree clean.
-          </p>
-          <div v-for="g in groups" :key="g.title" class="mb-4">
-            <h2 class="mb-1 text-[12px] font-semibold text-muted">
-              {{ g.title }}
-              <span class="font-mono font-normal">({{ g.files.length }})</span>
-            </h2>
-            <ul class="rounded-lg border border-line">
-              <li
-                v-for="f in g.files"
-                :key="g.title + f.path"
-                class="flex h-8 items-center gap-2.5 border-b border-line/60 px-3 last:border-b-0"
-              >
-                <span
-                  :title="STATUS[f.status][0]"
-                  class="grid h-[18px] w-[18px] shrink-0 place-items-center rounded border font-mono text-[10.5px] font-semibold"
-                  :class="STATUS[f.status][1]"
-                  >{{ f.status }}</span
-                >
-                <span class="min-w-0 truncate">
-                  <span class="font-medium">{{ split(f.path).name }}</span>
-                  <span class="ml-1.5 font-mono text-[11px] text-muted">{{
-                    split(f.path).dir
-                  }}</span>
-                  <span
-                    v-if="f.orig"
-                    class="ml-1.5 font-mono text-[11px] text-dim"
-                    >← {{ f.orig }}</span
-                  >
-                </span>
-              </li>
-            </ul>
-          </div>
-          <p v-if="groups.length" class="text-[12px] text-dim">
-            Diffs, staging and committing come with the next Git update.
-          </p>
-        </section>
+      <div class="flex min-h-0 flex-1 flex-col overflow-auto">
+        <ChangesPanel
+          v-if="tab === 'changes'"
+          :repo="d.repo"
+          :changes="d.changes"
+          :write-enabled="d.write_enabled"
+          @updated="applyWrite"
+          @reload="load"
+        />
 
         <section v-else-if="tab === 'branches'" class="max-w-[1000px] p-4">
           <div

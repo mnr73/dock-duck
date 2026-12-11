@@ -8,6 +8,7 @@ Changes save as you make them.
 | Project discovery | Scan depth (1 to 8; changing it rescans), roots | on the server |
 | Docker | Context on launch, *also switch the docker CLI*, Compose version | on the server |
 | Packages | The switch that turns scripts on or off (off by default), the programs found, where the PATH came from | on the server |
+| Git | *Allow changes to repositories* (stage, discard, commit; off by default). Reading is always on | on the server |
 | Terminal | Default shell, user, font size | this browser |
 | Behavior | Confirm before compose down, toasts for finished operations | this browser |
 | Login | Set or change the password, sign out | on the server |
@@ -28,5 +29,6 @@ Changes save as you make them.
 | `/` | Focus the sidebar search (projects in Docker, repositories and scripts in Packages) |
 | `Ctrl/Cmd + F` | Search in the log |
 | `Ctrl/Cmd + S` | Save the compose file or .env |
+| `Ctrl/Cmd + Enter` | Commit (on a repository's Changes tab) |
 
 Single keys are ignored while you type in a field, the editor or a terminal. `down` is deliberately not in the palette.

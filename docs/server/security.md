@@ -37,6 +37,20 @@ The **Packages** tab runs scripts from your repositories (`package.json`, Makefi
 
 Treat the switch like giving someone a shell: with a password set, anyone who can log in can run whatever the repositories in your roots contain.
 
+## Git
+
+| Area | Behaviour |
+|---|---|
+| **Reading runs no repository code** | Overview, status, diffs, branches and stashes run `git` (argv, never a shell) with the repository's own fsmonitor, pager, external diff, textconv and filters switched off, so a repository copied from someone else cannot start a program by being looked at. Your global config (for example git-lfs) stays in effect. A test proves this for every read command |
+| **Not yours, not opened** | A repository owned by another user is shown as *not owned by you* and not read. DockDuck never adds a `safe.directory` exception |
+| **No network on its own** | Nothing contacts a remote until you click Fetch |
+| **Changes off by default** | Stage, discard, commit (and later checkout, pull, push) answer `403 git_read_only` until **Settings → Git** allows them. They run as the user DockDuck runs as, with that user's config, **hooks** and ssh keys |
+| **Hooks run on commit** | That is what you expect from husky or lint-staged, and it is why the switch exists: with a password set, anyone who can log in can run a repository's hooks by committing in it. Hooks get your login-shell PATH, no editor, no pager, no terminal prompt and none of the service manager's variables |
+| **No command from the browser** | A request names files that the server finds in the current change list; a path outside the repository or not in the list is refused. A commit message is written to a temporary file (passed with `-F`, deleted afterwards), never placed on the command line |
+| **Hunks match what you saw** | A hunk action carries a digest of the diff on screen; if the file changed since, nothing is applied |
+| **Discard needs a confirmation** | The API refuses a discard without `confirm: true` |
+| **Off again** | Turning changes off ends a commit that is running, with its hooks |
+
 ## What it does not do
 
 - **No TLS of its own.** Use a [reverse proxy](/server/reverse-proxy) or an SSH tunnel.

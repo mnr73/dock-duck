@@ -34,4 +34,20 @@ Everything under `/api/v1/packages` answers `403 packages_disabled` until the fe
 | `POST /packages/running/{id}/stop` | Ctrl+C for the whole process tree; 202, or 200 when it already ended |
 | `WebSocket /ws/v1/terminals/{id}` | the output and keyboard of a session (the same socket as container terminals) |
 
+## Git
+
+Reads are always allowed. Every write answers `403 git_read_only` until `PUT /api/v1/settings {"git_write_enabled": true}`. A write answers with `{changes, repo}`: the fresh change list and overview row.
+
+| Route | |
+|---|---|
+| `GET /git` | every repository: branch, upstream ↑↓, changes, last commit, state |
+| `GET /git/{repo}` | one repository: changes, branches, stashes, remotes |
+| `GET /git/{repo}/diff?kind=unstaged\|staged\|untracked&path=…` | one file's diff with its `digest` |
+| `GET /git/{repo}/identity` | `user.name` / `user.email` git commits with |
+| `POST /git/{repo}/stage` / `unstage` | `{paths: [...]}` or `{all: true}` |
+| `POST /git/{repo}/discard` | `{paths, confirm: true}`; an untracked file is deleted |
+| `POST /git/{repo}/hunk` | `{path, index, digest, action: stage\|unstage\|discard}`; 409 `stale` when the file changed since that diff |
+| `POST /git/{repo}/commit` | `{message, amend}`; 201 with a session (`kind: "git"`) whose output shows the hooks; 422 `cannot_commit` (nothing staged, empty message, conflicts, no identity), 409 `already_running` |
+| `GET /git/{repo}/sessions` | that repository's commit sessions |
+
 The full contract is in [doc/05-api.md](https://github.com/mnr73/dock-duck/blob/main/doc/05-api.md).

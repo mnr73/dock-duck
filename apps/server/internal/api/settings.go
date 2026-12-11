@@ -10,6 +10,7 @@ import (
 	"dockduck/internal/config"
 	"dockduck/internal/dockercli"
 	"dockduck/internal/gitrepo"
+	"dockduck/internal/terminal"
 )
 
 // settingsView is what the Settings page reads. Only server-side preferences live
@@ -91,7 +92,7 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	rescan, stopScripts := false, false
+	rescan, stopScripts, stopGit := false, false, false
 	err := h.Store.Update(func(c *config.Config) error {
 		if body.DefaultContext != nil {
 			c.Settings.DefaultContext = *body.DefaultContext
@@ -111,6 +112,9 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if body.GitWriteEnabled != nil {
+			if c.Settings.GitWriteEnabled && !*body.GitWriteEnabled {
+				stopGit = true
+			}
 			c.Settings.GitWriteEnabled = *body.GitWriteEnabled
 		}
 		if body.GitBase != nil {
@@ -129,6 +133,11 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 	if stopScripts && h.Terminals != nil {
 		n := h.Terminals.CloseScripts()
 		slog.Info("packages turned off", "scripts_ended", n, "remote", r.RemoteAddr)
+	}
+	if stopGit && h.Terminals != nil {
+		// a commit in progress or a shell in a repository must not outlive the switch
+		n := h.Terminals.CloseKind(terminal.KindGit)
+		slog.Info("git changes turned off", "sessions_ended", n, "remote", r.RemoteAddr)
 	}
 	if rescan {
 		// a different depth finds different projects; do not wait for the next manual rescan

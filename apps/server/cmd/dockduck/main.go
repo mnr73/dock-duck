@@ -108,16 +108,20 @@ func run(addr, cfgPath string) error {
 	srv := &http.Server{
 		Addr: addr,
 		Handler: api.New(api.Deps{
-			Info:       api.Info{Version: version, Home: home},
-			UI:         webui.Handler(),
-			Store:      store,
-			Contexts:   &contexts.Service{Docker: docker, Store: store},
-			Projects:   &projects.Service{Docker: docker, Store: store},
-			Jobs:       jobs.New(docker),
-			Events:     events.New(docker),
-			Ports:      &ports.Service{Docker: docker},
-			Packages:   pkgs,
-			Git:        &gitrepo.Service{Store: store},
+			Info:     api.Info{Version: version, Home: home},
+			UI:       webui.Handler(),
+			Store:    store,
+			Contexts: &contexts.Service{Docker: docker, Store: store},
+			Projects: &projects.Service{Docker: docker, Store: store},
+			Jobs:     jobs.New(docker),
+			Events:   events.New(docker),
+			Ports:    &ports.Service{Docker: docker},
+			Packages: pkgs,
+			Git: &gitrepo.Service{Store: store, Path: func(ctx context.Context) string {
+				// hooks (husky, lint-staged) need the same node/php as the user's terminal
+				p, _ := userPath.Get(ctx)
+				return p
+			}},
 			Streamer:   docker,
 			Stdin:      docker,
 			Runner:     docker,

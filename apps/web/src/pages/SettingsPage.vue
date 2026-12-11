@@ -12,6 +12,7 @@ import Switch from "@/components/ui/Switch.vue";
 
 import AccountSection from "@/features/auth/AccountSection.vue";
 import PageHeader from "@/features/layout/PageHeader.vue";
+import GitSection from "@/features/settings/GitSection.vue";
 import PackagesSection from "@/features/settings/PackagesSection.vue";
 import ScanDepthField from "@/features/settings/ScanDepthField.vue";
 import SettingsRow from "@/features/settings/SettingsRow.vue";
@@ -221,6 +222,8 @@ async function saveDepth(depth: number) {
           :settings="server.settings.value"
           :save="server.save"
         />
+
+        <GitSection :settings="server.settings.value" :save="server.save" />
       </template>
 
       <SettingsSection

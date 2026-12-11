@@ -294,6 +294,8 @@ type Diff struct {
 	Patch string `json:"patch"`
 	// Truncated: the patch was longer than the limit and was cut.
 	Truncated bool `json:"truncated"`
+	// Digest identifies this exact patch; hunk actions send it back.
+	Digest string `json:"digest"`
 }
 
 // DiffKind says which two versions of a file are compared.
@@ -372,7 +374,7 @@ func (g Git) FileDiff(ctx context.Context, dir string, kind DiffKind, path, from
 			return Diff{}, err
 		}
 	}
-	d := Diff{Path: path, Patch: string(out)}
+	d := Diff{Path: path, Patch: string(out), Digest: Digest(string(out))}
 	if len(d.Patch) > maxPatch {
 		d.Patch, d.Truncated = d.Patch[:maxPatch], true
 	}

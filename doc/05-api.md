@@ -137,10 +137,26 @@ On without a switch: reading runs no program from a repository (see `doc/09-git.
 | `GET /git/{repo}` | `{repo (as above), changes{staged[], unstaged[], untracked[], conflicts[]} of {path, orig?, status: M A D R C T U ?}, branches[], tags[], stashes[], remotes[], commits, write_enabled}`. Branch: `name, remote, current, upstream?, upstream_gone?, ahead, behind, base_ahead, base_behind, merged, last`. Remote URLs have any password or token replaced by `***` |
 | `GET /git/{repo}/log?skip=&limit=(≤1000, default 200)&rev=&path=&remotes=0` | `{commits[{hash, short, subject, author, email, time, parents[], refs[{kind: head\|local\|remote\|tag, name}]}], more}`, topological order; `path` follows renames |
 | `GET /git/{repo}/commits/{sha}` | the commit plus `body, committer, commit_time, files[{path, orig?, status, added, removed}]` (−1 = binary) |
-| `GET /git/{repo}/diff?kind=unstaged\|staged\|untracked\|commit\|range&path=&from=&to=&context=` | `{path, binary, patch, truncated}` (unified diff text, cut at 2 MB) |
+| `GET /git/{repo}/diff?kind=unstaged\|staged\|untracked\|commit\|range&path=&from=&to=&context=` | `{path, binary, patch, truncated, digest}` (unified diff text, cut at 2 MB; `digest` = first 16 bytes of sha256 of `patch`, hex) |
 | `GET /git/{repo}/compare?from=&to=` | `{from, to, ahead, behind, commits[] (≤500), files[], merge_base}`: what `to` has that `from` does not, files against the merge base |
 | `PUT /git/{repo}/base` `{"branch": "develop"}` | the base branch of one repository (`""` = back to Settings); 400 if the branch does not exist; answers the overview row |
 
 Names from the client (`rev`, `from`, `to`, `sha`) must be a commit id or a plain ref name (no leading `-`, no `..`, `@{`, `~`, `^`, `:`, spaces); `path` must be relative without `..`. Anything else is 400 `bad_name`; an unknown commit is 404 `not_found`.
 
-Settings gain `git_write_enabled` (default false; nothing uses it yet) and `git_base` (`default` \| `develop` \| `upstream`, invalid → 400 `invalid_git_base`).
+### Writes (phase 18)
+
+Every route below answers 403 `git_read_only` while `git_write_enabled` is false. Success answers `{changes, repo}` (fresh change list and overview row) unless noted.
+
+| Endpoint | Answer |
+|---|---|
+| `GET /git/{repo}/identity` | `{name, email, scope}` (read, always allowed) |
+| `POST /git/{repo}/stage` `{paths[], all?}` | every path must be in unstaged/untracked/conflicts (else 409 `not_changed`); a rename also stages its old path; `all` = `git add -A` |
+| `POST /git/{repo}/unstage` `{paths[], all?}` | paths from staged; works before the first commit (`rm --cached`) |
+| `POST /git/{repo}/discard` `{paths[], confirm: true}` | tracked → `restore --worktree`, untracked → `clean -f`; without `confirm` 400 `confirm_required` |
+| `POST /git/{repo}/hunk` `{path, index, digest, action: stage\|unstage\|discard, confirm?}` | 409 `stale` when the current diff's digest differs (nothing applied); 422 `whole_file` for new/deleted/binary/mode-only files; discard needs `confirm` |
+| `POST /git/{repo}/commit` `{message, amend, cols?, rows?}` | 201 terminal session `{kind: "git", title: "git commit" …}`; output on `/ws/v1/terminals/{id}`. 422 `cannot_commit` (nothing staged, empty message without amend, conflicts, no user.name/email, no commit to amend), 409 `already_running`, 429 `too_many` |
+| `GET /git/{repo}/sessions` | git sessions of that repository |
+
+A git refusal (`patch does not apply`, a hook's text) is 422 `git_refused` with git's first stderr lines. Turning `git_write_enabled` off ends every git session.
+
+Settings gain `git_write_enabled` (default false) and `git_base` (`default` \| `develop` \| `upstream`, invalid → 400 `invalid_git_base`).
