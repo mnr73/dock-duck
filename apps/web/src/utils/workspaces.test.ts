@@ -22,6 +22,12 @@ describe("workspaceFor", () => {
         expect(workspaceFor("/projectsX")).toBeNull();
     });
 
+    it("puts /git and below in Git", () => {
+        expect(workspaceFor("/git")).toBe("git");
+        expect(workspaceFor("/git/abc123")).toBe("git");
+        expect(workspaceFor("/github")).toBeNull();
+    });
+
     it("leaves shared pages to the workspace the user came from", () => {
         expect(workspaceFor("/roots")).toBeNull();
         expect(workspaceFor("/settings")).toBeNull();
@@ -33,6 +39,12 @@ describe("WORKSPACES", () => {
         expect(WORKSPACES[0]!.id).toBe("docker");
         expect(WORKSPACES.find((w) => w.id === "databases")?.soon).toBe(true);
         expect(WORKSPACES.find((w) => w.id === "packages")?.soon).toBeFalsy();
+        expect(WORKSPACES.map((w) => w.id)).toEqual([
+            "docker",
+            "packages",
+            "git",
+            "databases",
+        ]);
     });
 
     it("has unique ids and targets", () => {

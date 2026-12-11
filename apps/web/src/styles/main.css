@@ -93,3 +93,25 @@ html[data-density="compact"] tbody td {
     padding-top: 0.125rem;
     padding-bottom: 0.125rem;
 }
+
+/* Git tab: the overview table and the branch list share their column layouts */
+.dd-git-cols {
+    grid-template-columns:
+        minmax(170px, 1fr) 150px 76px 84px minmax(220px, 2.2fr)
+        minmax(96px, 0.6fr) 136px;
+}
+.dd-branch-cols {
+    grid-template-columns:
+        minmax(160px, 1.4fr) minmax(120px, 1fr)
+        70px 110px 80px;
+}
+
+/* author avatars: one hue per author, darker letters in the light theme */
+.dd-avatar {
+    background: hsl(var(--h) 70% 55% / 0.16);
+    color: hsl(var(--h) 65% 34%);
+}
+.dark .dd-avatar {
+    background: hsl(var(--h) 80% 70% / 0.18);
+    color: hsl(var(--h) 70% 68%);
+}

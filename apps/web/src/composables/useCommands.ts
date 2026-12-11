@@ -8,6 +8,7 @@ import {
     IconContext,
     IconEnv,
     IconFolder,
+    IconGit,
     IconLogs,
     IconPackages,
     IconPlay,
@@ -27,6 +28,7 @@ import {
 
 import type { Command } from "@/features/palette/types";
 
+import { useGitStore } from "@/stores/git";
 import { useJobsStore } from "@/stores/jobs";
 import { usePackagesStore } from "@/stores/packages";
 import { useProjectsStore } from "@/stores/projects";
@@ -52,6 +54,7 @@ export function useCommands(): ComputedRef<Command[]> {
     const system = useSystemStore();
     const theme = useTheme();
     const packages = usePackagesStore();
+    const git = useGitStore();
     const pkgActions = usePackageActions();
 
     return computed<Command[]>(() => {
@@ -71,6 +74,14 @@ export function useCommands(): ComputedRef<Command[]> {
                 icon: IconPackages,
                 keywords: ["scripts", "repositories", "npm", "composer"],
                 run: go("/packages"),
+            },
+            {
+                id: "go-git",
+                title: "Git",
+                group: "Go to",
+                icon: IconGit,
+                keywords: ["repositories", "branches", "commits", "status"],
+                run: go("/git"),
             },
             {
                 id: "go-contexts",
@@ -221,6 +232,17 @@ export function useCommands(): ComputedRef<Command[]> {
                 run: () => void pkgActions.run(f.ref, true),
             });
         }
+
+        for (const r of git.repos)
+            out.push({
+                id: `git-${r.id}`,
+                title: `${r.name}: git`,
+                hint: r.detached ? r.head : r.branch,
+                group: "Git repositories",
+                icon: IconGit,
+                keywords: [r.dir, r.branch, "git"],
+                run: go(`/git/${r.id}`),
+            });
 
         out.push({
             id: "rescan",

@@ -75,6 +75,13 @@ export { default as IconBranch } from "~icons/lucide/git-branch";
 export { default as IconPackages } from "~icons/lucide/package";
 /** Databases workspace (not built yet) */
 export { default as IconDatabases } from "~icons/lucide/database";
+export { default as IconGit } from "~icons/lucide/git-fork";
+export { default as IconFolderGit } from "~icons/lucide/folder-git-2";
+export { default as IconGitFetch } from "~icons/lucide/cloud-download";
+export { default as IconGitPull } from "~icons/lucide/arrow-down-to-line";
+export { default as IconGitPush } from "~icons/lucide/arrow-up-from-line";
+export { default as IconDensityCompact } from "~icons/lucide/rows-4";
+export { default as IconDensityComfy } from "~icons/lucide/rows-2";
 
 /* ------------------------------- Theme ------------------------------------ */
 export { default as IconThemeLight } from "~icons/lucide/sun";

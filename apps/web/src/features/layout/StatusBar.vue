@@ -4,6 +4,7 @@ import { computed } from "vue";
 import StatusDot from "@/components/ui/StatusDot.vue";
 
 import { useContextsStore } from "@/stores/contexts";
+import { useGitStore } from "@/stores/git";
 import { usePackagesStore } from "@/stores/packages";
 import { useProjectsStore } from "@/stores/projects";
 import { useSystemStore } from "@/stores/system";
@@ -21,6 +22,8 @@ const workspaces = useWorkspacesStore();
 
 const ctx = computed(() => contexts.selected);
 const inPackages = computed(() => workspaces.currentId === "packages");
+const git = useGitStore();
+const inGit = computed(() => workspaces.currentId === "git");
 const toolchains = computed(() =>
   toolchainSummary(packages.view?.toolchains ?? []),
 );
@@ -30,7 +33,32 @@ const toolchains = computed(() =>
   <footer
     class="flex h-[26px] shrink-0 items-center gap-4 overflow-hidden border-t border-line bg-sidebar px-3 text-[11.5px] whitespace-nowrap text-muted"
   >
-    <template v-if="inPackages">
+    <template v-if="inGit">
+      <template v-if="git.loaded">
+        <span :class="git.changed ? 'text-warn-fg' : ''"
+          >{{ git.changed }} changed</span
+        >
+        <span :class="git.toPush ? 'text-ok-fg' : ''"
+          >{{ git.toPush }} to push</span
+        >
+        <span :class="git.toPull ? 'text-info-fg' : ''"
+          >{{ git.toPull }} to pull</span
+        >
+        <span>{{ git.withoutUpstream }} no upstream</span>
+        <span v-if="git.view?.git_version" class="font-mono"
+          >git {{ git.view.git_version }}</span
+        >
+        <span
+          :title="
+            git.view?.write_enabled
+              ? 'The Git tab may change repositories'
+              : 'The Git tab only reads; turn on changes in Settings → Git'
+          "
+          >{{ git.view?.write_enabled ? "changes allowed" : "read-only" }}</span
+        >
+      </template>
+    </template>
+    <template v-else-if="inPackages">
       <span
         v-if="toolchains"
         class="min-w-0 shrink truncate font-mono text-fg"

@@ -75,6 +75,16 @@ export const router = createRouter({
             component: () => import("@/pages/PackagesRepoPage.vue"),
         },
         {
+            path: "/git",
+            name: "git",
+            component: () => import("@/pages/GitPage.vue"),
+        },
+        {
+            path: "/git/:repo",
+            name: "git-repo",
+            component: () => import("@/pages/GitRepoPage.vue"),
+        },
+        {
             path: "/settings",
             name: "settings",
             component: () => import("@/pages/SettingsPage.vue"),

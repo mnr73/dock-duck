@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { IconCornerDownLeft, IconSearch } from "@/icons";
 
 import { useCommands } from "@/composables/useCommands";
+import { useGitStore } from "@/stores/git";
 import { usePackagesStore } from "@/stores/packages";
 import { bestScore } from "@/utils/fuzzy";
 
@@ -13,6 +14,7 @@ const open = defineModel<boolean>("open", { required: true });
 
 const commands = useCommands();
 const packages = usePackagesStore();
+const git = useGitStore();
 const query = ref("");
 const active = ref(0);
 const input = ref<HTMLInputElement>();
@@ -57,6 +59,7 @@ watch(open, async (v) => {
   active.value = 0;
   // scripts are searchable without visiting Packages first (once; a 403 just means it is off)
   if (!packages.loaded && !packages.disabled) void packages.load();
+  if (!git.loaded) void git.load();
   await nextTick();
   input.value?.focus();
 });

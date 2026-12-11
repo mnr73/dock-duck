@@ -1,8 +1,8 @@
 import type { Component } from "vue";
 
-import { IconContainer, IconDatabases, IconPackages } from "@/icons";
+import { IconContainer, IconDatabases, IconGit, IconPackages } from "@/icons";
 
-export type WorkspaceId = "docker" | "packages" | "databases";
+export type WorkspaceId = "docker" | "packages" | "git" | "databases";
 
 export interface WorkspaceDef {
     id: WorkspaceId;
@@ -21,6 +21,7 @@ export interface WorkspaceDef {
 export const WORKSPACES: WorkspaceDef[] = [
     { id: "docker", label: "Docker", icon: IconContainer, to: "/" },
     { id: "packages", label: "Packages", icon: IconPackages, to: "/packages" },
+    { id: "git", label: "Git", icon: IconGit, to: "/git" },
     {
         id: "databases",
         label: "Databases",
@@ -40,6 +41,7 @@ export function workspaceFor(path: string): WorkspaceId | null {
     if (path === "/" || DOCKER_PREFIXES.some((p) => isUnder(path, p)))
         return "docker";
     if (isUnder(path, "/packages")) return "packages";
+    if (isUnder(path, "/git")) return "git";
     return null;
 }
 

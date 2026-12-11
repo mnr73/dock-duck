@@ -12,6 +12,7 @@ import {
     workspaceFor,
 } from "@/utils/workspaces";
 
+import { useGitStore } from "./git";
 import { usePackagesStore } from "./packages";
 import { useProjectsStore } from "./projects";
 
@@ -35,6 +36,7 @@ export const useWorkspacesStore = defineStore("workspaces", () => {
     const router = useRouter();
     const projects = useProjectsStore();
     const packages = usePackagesStore();
+    const git = useGitStore();
 
     const currentId = ref<WorkspaceId>("docker");
     const lastPath = ref<Partial<Record<WorkspaceId, string>>>({});
@@ -84,6 +86,17 @@ export const useWorkspacesStore = defineStore("workspaces", () => {
                     packages.runningCount > 0
                         ? `${packages.runningCount} ${packages.runningCount === 1 ? "script" : "scripts"} running`
                         : "";
+            }
+            if (w.id === "git" && git.loaded) {
+                tab.count = String(git.repos.length);
+                const attention = git.counts.problems;
+                tab.tone =
+                    attention > 0 ? "warn" : git.changed > 0 ? "warn" : null;
+                tab.note = attention
+                    ? `${attention} ${attention === 1 ? "repository needs" : "repositories need"} attention`
+                    : git.changed
+                      ? `${git.changed} ${git.changed === 1 ? "repository has" : "repositories have"} changes`
+                      : "";
             }
             return tab;
         }),

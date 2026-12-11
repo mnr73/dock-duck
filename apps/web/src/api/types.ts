@@ -302,6 +302,10 @@ export interface ServerSettings {
     max_scan_depth: number;
     /** the Packages workspace (scripts run on this machine) is on */
     packages_enabled: boolean;
+    /** the Git tab may change repositories (commit, checkout, push, terminal) */
+    git_write_enabled: boolean;
+    /** what "behind · ahead" compares a branch with */
+    git_base: "default" | "develop" | "upstream";
     /** "" when `docker compose version` is unavailable */
     compose_version: string;
     config_path: string;
@@ -310,7 +314,12 @@ export interface ServerSettings {
 export type ServerSettingsPatch = Partial<
     Pick<
         ServerSettings,
-        "default_context" | "scan_depth" | "sync_cli" | "packages_enabled"
+        | "default_context"
+        | "scan_depth"
+        | "sync_cli"
+        | "packages_enabled"
+        | "git_write_enabled"
+        | "git_base"
     >
 >;
 
@@ -389,4 +398,124 @@ export interface PackagesView {
     /** where the PATH scripts run with came from: the login shell or DockDuck's own */
     path_source: "shell" | "server";
     path_problem?: string;
+}
+
+// ---- Git (phase 16/17) ----
+
+export interface GitCommit {
+    hash: string;
+    short: string;
+    subject: string;
+    author: string;
+    email: string;
+    /** author time, unix seconds */
+    time: number;
+}
+
+export interface GitProgress {
+    kind: "rebase" | "merge" | "cherry-pick" | "revert" | "am" | "bisect";
+    step?: number;
+    total?: number;
+    branch?: string;
+    onto?: string;
+}
+
+export interface GitRepo {
+    id: string;
+    name: string;
+    dir: string;
+    root: string;
+    /** "" when HEAD is detached */
+    branch: string;
+    detached: boolean;
+    /** short commit; "" before the first commit */
+    head?: string;
+    upstream?: string;
+    upstream_gone?: boolean;
+    ahead: number;
+    behind: number;
+    base?: string;
+    base_ahead: number;
+    base_behind: number;
+    staged: number;
+    modified: number;
+    untracked: number;
+    conflicts: number;
+    stashes: number;
+    last?: GitCommit;
+    progress?: GitProgress;
+    fetched_at?: string;
+    problem?: "not_owned" | "unreadable" | "timeout";
+}
+
+export interface GitOverview {
+    repos: GitRepo[];
+    git_version: string;
+    problem?: "no_git";
+    read_at: string;
+    roots: number;
+    write_enabled: boolean;
+    base: GitBaseMode;
+}
+
+export type GitBaseMode = "default" | "develop" | "upstream";
+
+export interface GitFileChange {
+    path: string;
+    orig?: string;
+    status: "M" | "A" | "D" | "R" | "C" | "T" | "U" | "?";
+}
+
+export interface GitChanges {
+    staged: GitFileChange[];
+    unstaged: GitFileChange[];
+    untracked: GitFileChange[];
+    conflicts: GitFileChange[];
+}
+
+export interface GitBranch {
+    name: string;
+    remote: boolean;
+    current: boolean;
+    upstream?: string;
+    upstream_gone?: boolean;
+    ahead: number;
+    behind: number;
+    base_ahead: number;
+    base_behind: number;
+    merged: boolean;
+    last: GitCommit;
+}
+
+export interface GitTag {
+    name: string;
+    hash: string;
+    subject: string;
+    time: number;
+}
+
+export interface GitStash {
+    index: number;
+    message: string;
+    branch: string;
+    hash: string;
+    time: number;
+    files: number;
+}
+
+export interface GitRemote {
+    name: string;
+    url: string;
+    push?: string;
+}
+
+export interface GitRepoDetail {
+    repo: GitRepo;
+    changes: GitChanges;
+    branches: GitBranch[];
+    tags: GitTag[];
+    stashes: GitStash[];
+    remotes: GitRemote[];
+    commits: number;
+    write_enabled: boolean;
 }
