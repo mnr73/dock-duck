@@ -182,9 +182,22 @@ repository shows *fetch failed* (hover for git's reason) — fetch it from its o
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Allow changes to repositories | off | Stage, commit, branches, stashes, fetch / pull / push, merge and rebase, and Terminal here |
+| Allow changes to repositories | off | Stage, commit, checkout, branches, stashes, fetch / pull / push, merge and rebase, and Terminal here |
+| Compare branches against | default branch | The base of *behind · ahead*: the default branch, `develop` if it exists, or the upstream. Each repository can choose its own in its header |
+
+The section also shows what git sees on this machine, so you know before a push:
+the git version and path, the **identity** commits are made with (and the file it
+comes from), whether an **ssh agent** is running and which key files exist (names
+only), and the **known hosts** (a host not in it asks once in the live panel).
 
 Git runs as the user DockDuck runs as, with that user's git config, hooks and ssh keys.
 Turning the switch off stops every git command and terminal that is running (and
-their hooks) at once.
+their hooks) at once. DockDuck never fetches in the background.
 See [Security](../server/security.md#git).
+
+## Not in DockDuck
+
+Cloning or creating repositories, a three-way editor for conflicts (fix the files in
+your editor, then mark them resolved), interactive rebase, submodule and LFS
+management, pull requests (GitHub, Gitea…), and setting up commit signing. Use a
+terminal (*Terminal here*) for those.

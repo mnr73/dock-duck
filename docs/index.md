@@ -24,6 +24,8 @@ features:
     details: Start, stop, restart, pull and build, live logs with search, and a real terminal inside any container, as root, UID 1000 or a user you pick.
   - title: One binary
     details: The web UI is inside the executable. Download, run, open the browser. Updating is the same one command, or a button in Settings.
+  - title: Git, the way you read it
+    details: Every repository under your folders at a glance. Diffs, hunk staging, commits that run your hooks, a commit graph, branches, push and pull, blame and file history. Reading never runs a repository's own code; changes are opt-in.
   - title: Safe by default
     details: Listens on localhost only. Reaching it from the network needs a password. Deleting volumes needs you to type the project name.
 ---

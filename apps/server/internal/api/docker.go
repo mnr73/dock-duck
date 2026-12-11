@@ -78,6 +78,7 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 	}
 	if d.Git != nil {
 		mux.HandleFunc("GET /api/v1/git", h.gitOverview)
+		mux.HandleFunc("GET /api/v1/git-env", h.gitEnv)
 		mux.HandleFunc("GET /api/v1/git/{repo}", h.gitRepoDetail)
 		mux.HandleFunc("GET /api/v1/git/{repo}/log", h.gitLog)
 		mux.HandleFunc("GET /api/v1/git/{repo}/search", h.gitSearch)

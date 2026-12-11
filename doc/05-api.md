@@ -144,6 +144,12 @@ On without a switch: reading runs no program from a repository (see `doc/09-git.
 
 Names from the client (`rev`, `from`, `to`, `sha`) must be a commit id or a plain ref name (no leading `-`, no `..`, `@{`, `~`, `^`, `:`, spaces); `path` must be relative without `..`. Anything else is 400 `bad_name`; an unknown commit is 404 `not_found`.
 
+### Settings → Git facts (phase 22)
+
+| Endpoint | Answer |
+|---|---|
+| `GET /git-env` | `{git_version, git_path, name, email, identity_from, ssh_agent, ssh_agent_note?, ssh_keys[], known_hosts[], known_hosts_hashed, user, home, fetch_parallel}`. Identity is the GLOBAL one (read from `$HOME`, so no repository's config counts). `ssh_keys` = `id_*` file names in `~/.ssh` (never content); `known_hosts` = plain host names (≤50), hashed entries only counted; `ssh_agent` = `SSH_AUTH_SOCK` is a socket. Read only, always allowed (behind the login like everything else) |
+
 ### Reading like GitLens (phase 21)
 
 Reads, always allowed, through the same safe reader (no textconv, no external diff, no hooks, no network). The working tree is never read: blame and files read a revision.

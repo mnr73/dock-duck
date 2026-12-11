@@ -282,3 +282,11 @@ func (h *dockerHandlers) putGitBase(w http.ResponseWriter, r *http.Request) {
 	}
 	WriteJSON(w, http.StatusOK, h.Git.One(r.Context(), f))
 }
+
+// gitEnv is GET /git-env: what Settings → Git shows about git on this machine.
+func (h *dockerHandlers) gitEnv(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, h.Git.Git.Env(ctx))
+}

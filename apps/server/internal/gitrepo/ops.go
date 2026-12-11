@@ -517,6 +517,9 @@ type FetchResult struct {
 	Error string `json:"error,omitempty"`
 }
 
+// fetchParallel is how many repositories Fetch all fetches at a time.
+const fetchParallel = 4
+
 // fetchTimeout bounds one repository's fetch in Fetch all.
 const fetchTimeout = 60 * time.Second
 
@@ -535,7 +538,7 @@ func (s *Service) FetchAll(ctx context.Context) ([]FetchResult, error) {
 	path := s.userPath(ctx)
 	out := make([]FetchResult, 0, len(list))
 	var mu sync.Mutex
-	sem := make(chan struct{}, 4)
+	sem := make(chan struct{}, fetchParallel)
 	var wg sync.WaitGroup
 	for _, f := range list {
 		if !owned(f.Dir) {

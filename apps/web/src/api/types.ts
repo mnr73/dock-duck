@@ -681,3 +681,20 @@ export interface GitActivity {
     hours: number[];
     truncated?: boolean;
 }
+
+/** Settings → Git: git on this machine (names only, nothing secret) */
+export interface GitEnvironment {
+    git_version: string;
+    git_path: string;
+    name: string;
+    email: string;
+    identity_from: string;
+    ssh_agent: boolean;
+    ssh_agent_note?: string;
+    ssh_keys: string[];
+    known_hosts: string[];
+    known_hosts_hashed: number;
+    user: string;
+    home: string;
+    fetch_parallel: number;
+}

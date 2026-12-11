@@ -6,6 +6,7 @@ import type {
     GitComparison,
     GitDiff,
     GitDiffKind,
+    GitEnvironment,
     GitFetchResult,
     GitFileHistory,
     GitFileList,
@@ -65,6 +66,7 @@ export const gitApi = {
         api.get<GitComparison>(
             `${repo(id)}/compare?${new URLSearchParams({ from, to })}`,
         ),
+    env: () => api.get<GitEnvironment>("/git-env"),
     identity: (id: string) => api.get<GitIdentity>(`${repo(id)}/identity`),
     fileLog: (
         id: string,

@@ -8,7 +8,7 @@ Changes save as you make them.
 | Project discovery | Scan depth (1 to 8; changing it rescans), roots | on the server |
 | Docker | Context on launch, *also switch the docker CLI*, Compose version | on the server |
 | Packages | The switch that turns scripts on or off (off by default), the programs found, where the PATH came from | on the server |
-| Git | *Allow changes to repositories* (stage, discard, commit; off by default). Reading is always on | on the server |
+| Git | *Allow changes to repositories* (off by default; reading is always on), the base branch for *behind · ahead*, and what git sees on this machine: version, the identity commits get, the ssh agent and key names, known hosts | on the server |
 | Terminal | Default shell, user, font size | this browser |
 | Behavior | Confirm before compose down, toasts for finished operations | this browser |
 | Login | Set or change the password, sign out | on the server |

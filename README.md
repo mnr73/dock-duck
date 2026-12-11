@@ -2,7 +2,7 @@
 
 # DockDuck
 
-A web GUI for the Docker Compose projects you already have. Up, down, start, stop and restart, live logs, a real terminal inside any container, compose and `.env` editing, registry login, and a view of every port in use, and (opt-in) a **Packages** tab that finds the npm, Composer, Artisan, Make, cargo, go, flutter and Python scripts of your repositories and runs them with live output, on your own machine or a server. One Go binary with the web UI inside. It works on your existing folders and compose files; it does not keep its own copy.
+A web GUI for the Docker Compose projects you already have. Up, down, start, stop and restart, live logs, a real terminal inside any container, compose and `.env` editing, registry login, and a view of every port in use, and (opt-in) a **Packages** tab that finds the npm, Composer, Artisan, Make, cargo, go, flutter and Python scripts of your repositories and runs them with live output, and a **Git** tab: every repository at a glance, diffs, staging of single hunks, commits with your hooks, a commit graph, branches, stashes, fetch / pull / push, blame and file history (reading is always on; changes are opt-in). On your own machine or a server. One Go binary with the web UI inside. It works on your existing folders and compose files; it does not keep its own copy.
 
 Docker contexts can be listed and switched, never created or removed.
 
@@ -32,6 +32,7 @@ On a server, add `--service` to install a systemd unit, and see [running it on a
 - Live logs with search, filters and download; a PTY terminal (arrow keys, `vi`, resize) as the container user, root, UID 1000 or any user; sessions survive a reload
 - Compose and `.env` editors with validation, atomic saves and backups; `.env` secrets hidden until revealed
 - `docker login` / `logout` without secrets in process lists or logs
+- Git: overview of every repository, diffs and hunk staging, commit with live hooks, history graph, branches, stashes, fetch/pull/push in a live terminal, merge/rebase with continue/abort, blame and file history, activity. Reads never run repository code; writes are behind a switch
 - Command palette (`Alt+K`), settings, light and dark themes, accent colour
 - Login with a password, CSRF protection, brute-force lock, signed-out sessions close their terminals
 

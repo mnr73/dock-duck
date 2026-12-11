@@ -33,6 +33,9 @@ The **Packages** tab runs scripts from your repositories (`package.json`, Makefi
 | **Environment** | Service-manager variables (`INVOCATION_ID`, `NOTIFY_SOCKET`, …) are removed from a script |
 | **Limits** | The same script cannot run twice; 8 scripts at once |
 | **Stop** | Ends the whole tree, including children that left the process group (Linux) |
+| **Not your repository** | A repository owned by another user is listed as *not owned by you*; every read and write answers 403 `not_owned`. DockDuck never adds a `safe.directory` exception |
+| **Tokens in remote URLs** | A remote like `https://user:token@host/…` is shown masked in every answer and never logged |
+| **Settings shows names only** | The ssh section lists key FILE names and known-host names; no key, agent socket content or config value beyond `user.name`/`user.email` is read |
 | **Off again** | Turning it off ends every running script |
 
 Treat the switch like giving someone a shell: with a password set, anyone who can log in can run whatever the repositories in your roots contain.

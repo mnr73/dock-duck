@@ -60,12 +60,12 @@ Branch list with tracking and ahead/behind; checkout (refuses with uncommitted c
 ### Phase 21 — GitLens-style reading (1.5 d) — done
 File history (commits that touched a file, with renames), blame view with age colouring and the commit on hover, "who changed this line" from the diff viewer, contributors and activity per repo (commits per week), tags/releases list.
 
-### Phase 22 — Settings, docs, audit, release v0.3.0 (1 d)
+### Phase 22 — Settings, docs, audit, release v0.3.0 (1 d) — done (release waits for the user)
 Settings → Git (the switch, auto-fetch interval off by default, the identity git will use, ssh agent found or not), docs guide + security section (S1–S5), API reference, AI skill, production-binary audit (401/403/CSRF/Origin, hostile repo config, names with `--`/`..`), release `v0.3.0`.
 
 ## Out of scope (say so in the UI and docs)
 
-Clone/init new repos, resolving conflicts in a 3-way editor, interactive rebase, cherry-pick UI, submodules/LFS management, pull requests / GitHub-Gitea API, signing setup. Each can be a later phase.
+Clone/init new repos, resolving conflicts in a 3-way editor, interactive rebase, submodules/LFS management, pull requests / GitHub-Gitea API, signing setup, auto-fetch on an interval (the user chose fetch on click only, G5). Each can be a later phase. (Single-commit cherry-pick and revert were built in phase 20.)
 
 ## Design (Claude Design v3, `doc/design/DockDuck-git.html`)
 

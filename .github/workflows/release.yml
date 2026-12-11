@@ -21,7 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
       - uses: actions/setup-go@v5
-        with: { go-version-file: apps/server/go.mod, cache-dependency-path: apps/server/go.mod }
+        # the newest 1.26 patch: go.mod says 1.26.0, which setup-go would install as is
+        # (stdlib fixes, e.g. net/http in 1.26.12, come only in patch releases)
+        with: { go-version: "1.26.x", check-latest: true, cache-dependency-path: apps/server/go.mod }
       - run: make lint
       - run: make test
       - run: make web

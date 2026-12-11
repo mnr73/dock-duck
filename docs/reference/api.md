@@ -41,6 +41,7 @@ Reads are always allowed. Every write answers `403 git_read_only` until `PUT /ap
 | Route | |
 |---|---|
 | `GET /git` | every repository: branch, upstream ↑↓, changes, last commit, state |
+| `GET /git-env` | what Settings → Git shows: git version, identity, ssh agent and key names, known hosts |
 | `GET /git/{repo}` | one repository: changes, branches, stashes, remotes |
 | `GET /git/{repo}/diff?kind=unstaged\|staged\|untracked&path=…` | one file's diff with its `digest` |
 | `GET /git/{repo}/log?skip=&limit=&rev=&remotes=0` | a page of history (topological, stashes left out) with parents and refs |
