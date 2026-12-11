@@ -55,3 +55,18 @@ curl -s "${H[@]}" -X POST $B/git/$REPO/commit  -d '{"message":"Fix totals","amen
 ```
 
 `hunk` answers 409 `stale` when the file changed since that diff (nothing applied). `commit` answers 422 `cannot_commit` for nothing staged / empty message / conflicts / no `user.name`.
+
+Everyday commands (same switch). Quick ones answer the repository detail; long ones are 201 + a `git` session (output on `/ws/v1/terminals/{id}`; ssh prompts appear there).
+
+```sh
+curl -s "${H[@]}" -X POST $B/git/$REPO/checkout -d '{"branch":"develop","stash":true}'   # 409 dirty without stash/carry
+curl -s "${H[@]}" -X POST $B/git/$REPO/branches -d '{"name":"fix/vat","from":"main","checkout":true}'
+curl -s "${H[@]}" -X POST $B/git/$REPO/branches/delete -d '{"name":"old","confirm":"old"}'  # confirm only needed when unmerged
+curl -s "${H[@]}" -X POST $B/git/$REPO/stash -d '{"message":"wip","untracked":true}'
+curl -s "${H[@]}" -X POST $B/git/$REPO/run/pull -d '{"rebase":false}'      # fetch|pull|push|merge|rebase|continue|cherry-pick|revert|shell
+curl -s "${H[@]}" -X POST $B/git/$REPO/run/push -d '{"force":true}'        # --force-with-lease; ask the user first
+curl -s "${H[@]}" -X POST $B/git/$REPO/abort
+curl -s "${H[@]}" -X POST $B/git-fetch-all | jq '.results[] | select(.ok|not)'
+```
+
+`merge`/`rebase` take `rev` (a branch); `cherry-pick`/`revert` and `reset` take a whole commit hash. A hard reset needs `confirm` = the hash's first 7 characters. One command per repository at a time (409 `already_running`).

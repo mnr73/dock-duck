@@ -209,3 +209,58 @@ func replayOf(s *terminal.Session) string {
 	}
 	return string(b)
 }
+
+func TestGitOpsAreOffByDefaultAndDeleteNeedsTheTypedName(t *testing.T) {
+	h, _, term, app := gitWriteEnv(t)
+	base := "/api/v1/git/" + config.RootID(app)
+	for _, p := range []string{"/checkout", "/branches", "/branches/rename", "/branches/delete", "/stash", "/stash/action", "/abort", "/run/fetch", "/run/shell"} {
+		if rec := post(h, base+p, `{}`); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "git_read_only") {
+			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	if rec := post(h, "/api/v1/git-fetch-all", `{}`); rec.Code != http.StatusForbidden {
+		t.Errorf("fetch all: %d", rec.Code)
+	}
+	_ = put(h, `{"git_write_enabled":true}`)
+
+	gitCmd(t, app, "branch", "side")
+	gitCmd(t, app, "switch", "-q", "side")
+	gitCmd(t, app, "commit", "-q", "--allow-empty", "-m", "only on side")
+	gitCmd(t, app, "switch", "-q", "main")
+	if rec := post(h, base+"/branches/delete", `{"name":"side"}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "not_merged") {
+		t.Errorf("unmerged delete: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/branches/delete", `{"name":"side","confirm":"sid"}`); rec.Code != http.StatusConflict {
+		t.Errorf("wrong typed name: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/branches/delete", `{"name":"side","confirm":"side"}`); rec.Code != http.StatusOK {
+		t.Errorf("typed delete: %d %s", rec.Code, rec.Body)
+	}
+	// checkout with the dirty a.txt of the fixture: refused, then with stash
+	gitCmd(t, app, "branch", "other")
+	if rec := post(h, base+"/checkout", `{"branch":"other"}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "dirty") {
+		t.Errorf("dirty checkout: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/checkout", `{"branch":"other","stash":true}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"branch":"other"`) {
+		t.Errorf("checkout with stash: %d %s", rec.Code, rec.Body)
+	}
+	// a shell session in the repository; drop a stash needs confirm
+	rec := post(h, base+"/run/shell", `{}`)
+	if rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"kind":"git"`) {
+		t.Fatalf("shell: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/stash/action", `{"action":"drop","index":0,"hash":"abcd"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("drop without confirm: %d", rec.Code)
+	}
+	// no remote: fetch is refused with a reason
+	if rec := post(h, base+"/run/fetch", `{}`); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("fetch without remote: %d %s", rec.Code, rec.Body)
+	}
+	// turning changes off ends the shell too
+	_ = put(h, `{"git_write_enabled":false}`)
+	for _, i := range term.List() {
+		if i.Kind == terminal.KindGit {
+			t.Errorf("a git session survived: %+v", i)
+		}
+	}
+}

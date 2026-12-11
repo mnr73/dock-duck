@@ -52,6 +52,16 @@ Reads are always allowed. Every write answers `403 git_read_only` until `PUT /ap
 | `POST /git/{repo}/discard` | `{paths, confirm: true}`; an untracked file is deleted |
 | `POST /git/{repo}/hunk` | `{path, index, digest, action: stage\|unstage\|discard}`; 409 `stale` when the file changed since that diff |
 | `POST /git/{repo}/commit` | `{message, amend}`; 201 with a session (`kind: "git"`) whose output shows the hooks; 422 `cannot_commit` (nothing staged, empty message, conflicts, no identity), 409 `already_running` |
-| `GET /git/{repo}/sessions` | that repository's commit sessions |
+| `POST /git/{repo}/checkout` | `{branch, stash?, carry?, detach?}`; 409 `dirty` with uncommitted changes unless `stash` (saved first) or `carry` (git keeps them); a remote branch becomes a tracking local branch |
+| `POST /git/{repo}/branches` | `{name, from?, checkout?}`; 409 `exists` |
+| `POST /git/{repo}/branches/rename` | `{from, to}` |
+| `POST /git/{repo}/branches/delete` | `{name, confirm?}`; 409 `not_merged` unless `confirm` is the branch name |
+| `POST /git/{repo}/stash` | `{message, untracked}` |
+| `POST /git/{repo}/stash/action` | `{action: apply\|pop\|drop, index, hash, confirm}` (`confirm: true` for drop); 409 `stale` if `stash@{index}` is no longer `hash` |
+| `POST /git/{repo}/reset` | `{sha, mode: soft\|mixed\|hard, confirm}`; `sha` is a whole hash; `hard` needs `confirm` = its first 7 characters (409 `confirm`) |
+| `POST /git/{repo}/abort` | ends the merge / rebase / cherry-pick / revert in progress |
+| `POST /git/{repo}/run/{op}` | `op` = `fetch`, `pull`, `push`, `merge`, `rebase`, `continue`, `cherry-pick`, `revert`, `shell`; body `{rebase?, force?, rev?, remote?, cols?, rows?}`; 201 with a session; 409 `already_running`, `dirty`; 422 `cannot_run` (no upstream, no remote, detached, nothing in progress) |
+| `POST /git-fetch-all` | `{results: [{id, ok, error?}]}`; fetches every repository without a terminal; failures show as `fetch_error` in `GET /git` |
+| `GET /git/{repo}/sessions` | that repository's git sessions (commit, commands, terminals) |
 
 The full contract is in [doc/05-api.md](https://github.com/mnr73/dock-duck/blob/main/doc/05-api.md).

@@ -49,6 +49,25 @@ export const useGitStore = defineStore("git", () => {
         }
     }
 
+    const fetching = ref(false);
+    /**
+     * Fetch every repository (Fetch all). It runs without a terminal: a key that needs
+     * a passphrase fails and its row shows "fetch failed". Answers the failures.
+     */
+    async function fetchAll(): Promise<{ total: number; failed: number }> {
+        fetching.value = true;
+        try {
+            const { results } = await gitApi.fetchAll();
+            await load();
+            return {
+                total: results.length,
+                failed: results.filter((r) => !r.ok).length,
+            };
+        } finally {
+            fetching.value = false;
+        }
+    }
+
     /** Puts a fresh row in place (after the base branch of one repository changed). */
     function upsert(r: GitRepo) {
         if (!view.value) return;
@@ -97,6 +116,8 @@ export const useGitStore = defineStore("git", () => {
 
     return {
         view,
+        fetching,
+        fetchAll,
         loading,
         error,
         loaded,

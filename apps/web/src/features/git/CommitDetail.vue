@@ -4,21 +4,33 @@ import { computed, ref, watch } from "vue";
 import { useClipboard } from "@vueuse/core";
 import { toast } from "vue-sonner";
 
-import { IconClose, IconCompare, IconCopy } from "@/icons";
+import { IconClose, IconCompare, IconCopy, IconMore } from "@/icons";
 
+import Menu, { type MenuItem } from "@/components/ui/Menu.vue";
 import Spinner from "@/components/ui/Spinner.vue";
 
 import { errorMessage } from "@/api/client";
 import { gitApi } from "@/api/git";
-import type { GitCommitDetail, GitDiff, GitRepo } from "@/api/types";
+import type {
+  GitCommitDetail,
+  GitDiff,
+  GitRepo,
+  GitRepoDetail,
+} from "@/api/types";
+import { useGitOpsStore } from "@/stores/gitOps";
 import { avatarHue, initials } from "@/utils/git";
 
 import DiffView from "./DiffView.vue";
 import FileStatList from "./FileStatList.vue";
 
 /** The right-hand panel of History: one commit's message, people, parents and files. */
-const props = defineProps<{ repo: GitRepo; sha: string }>();
+const props = defineProps<{
+  repo: GitRepo;
+  sha: string;
+  writeEnabled?: boolean;
+}>();
 const emit = defineEmits<{
+  changed: [d: GitRepoDetail];
   pick: [hash: string];
   compare: [hash: string];
   close: [];
@@ -82,6 +94,110 @@ async function copyHash() {
   toast.success("Hash copied");
 }
 const date = (s: number) => new Date(s * 1000).toLocaleString();
+
+// ---- commit menu (needs the write switch) ----
+const ops = useGitOpsStore();
+async function quick(
+  f: () => Promise<GitRepoDetail>,
+  ok: string,
+  fail: string,
+) {
+  try {
+    const d = await f();
+    emit("changed", d);
+    toast.success(ok);
+  } catch (e) {
+    toast.error(fail, { description: errorMessage(e) });
+  }
+}
+const actions = computed<MenuItem[]>(() => {
+  const c = detail.value;
+  if (!c) return [];
+  const id = props.repo.id;
+  const cur = props.repo.branch || "HEAD";
+  return [
+    {
+      label: "Check out (detached)",
+      onSelect: () =>
+        void quick(
+          () => gitApi.checkout(id, c.hash, { detach: true }),
+          `HEAD is at ${c.short}`,
+          "Couldn’t check out",
+        ),
+    },
+    {
+      label: "Create branch here…",
+      onSelect: () => {
+        const name = window.prompt(`New branch at ${c.short}:`)?.trim();
+        if (name)
+          void quick(
+            () => gitApi.createBranch(id, name, c.hash, true),
+            `Created ${name}`,
+            "Couldn’t create the branch",
+          );
+      },
+    },
+    {
+      label: `Cherry-pick onto ${cur}`,
+      separator: true,
+      onSelect: () => {
+        if (window.confirm(`Apply ${c.short} “${c.subject}” on top of ${cur}?`))
+          void ops.start(id, "cherry-pick", { rev: c.hash });
+      },
+    },
+    {
+      label: "Revert…",
+      onSelect: () => {
+        if (
+          window.confirm(`Make a new commit on ${cur} that undoes ${c.short}?`)
+        )
+          void ops.start(id, "revert", { rev: c.hash });
+      },
+    },
+    {
+      label: `Reset ${cur} to here (soft)`,
+      separator: true,
+      hint: "keeps the changes staged",
+      onSelect: () => void reset(c.hash, c.short, "soft"),
+    },
+    {
+      label: `Reset ${cur} to here (mixed)`,
+      hint: "keeps the changes, unstaged",
+      onSelect: () => void reset(c.hash, c.short, "mixed"),
+    },
+    {
+      label: `Reset ${cur} to here (hard)…`,
+      danger: true,
+      hint: "throws changes away",
+      onSelect: () => void reset(c.hash, c.short, "hard"),
+    },
+  ];
+});
+async function reset(
+  hash: string,
+  short: string,
+  mode: "soft" | "mixed" | "hard",
+) {
+  const cur = props.repo.branch || "HEAD";
+  let confirm = "";
+  if (mode === "hard") {
+    confirm =
+      window.prompt(
+        `Hard reset ${cur} to ${short}: commits after it leave the branch and every uncommitted change is lost. Type ${short.slice(0, 7)} to confirm.`,
+      ) ?? "";
+    if (confirm !== short.slice(0, 7)) return;
+  } else if (
+    !window.confirm(
+      `Move ${cur} to ${short} (${mode})? Commits after it leave the branch; their changes stay in your files.`,
+    )
+  )
+    return;
+  await quick(
+    () => gitApi.reset(props.repo.id, hash, mode, confirm),
+    `${cur} is at ${short}`,
+    "Couldn’t reset",
+  );
+}
 </script>
 
 <template>
@@ -121,10 +237,24 @@ const date = (s: number) => new Date(s * 1000).toLocaleString();
           >
             <IconCompare class="size-3" /> Compare with HEAD
           </button>
+          <Menu v-if="writeEnabled" :items="actions" align="end">
+            <template #trigger="{ toggle, open: o }">
+              <button
+                type="button"
+                aria-label="Commit actions"
+                :aria-expanded="o"
+                class="ml-auto grid size-[22px] place-items-center rounded text-muted hover:bg-hover hover:text-fg"
+                @click="toggle"
+              >
+                <IconMore class="size-3.5" />
+              </button>
+            </template>
+          </Menu>
           <button
             type="button"
             aria-label="Close details"
-            class="ml-auto grid size-[22px] place-items-center rounded text-muted hover:bg-hover hover:text-fg"
+            :class="writeEnabled ? '' : 'ml-auto'"
+            class="grid size-[22px] place-items-center rounded text-muted hover:bg-hover hover:text-fg"
             @click="emit('close')"
           >
             <IconClose class="size-3.5" />

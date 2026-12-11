@@ -7,21 +7,25 @@ import { useIntervalFn, useWindowFocus, whenever } from "@vueuse/core";
 
 import Spinner from "@/components/ui/Spinner.vue";
 
+import BranchesPanel from "@/features/git/BranchesPanel.vue";
 import ChangesPanel from "@/features/git/ChangesPanel.vue";
 import HistoryPanel from "@/features/git/HistoryPanel.vue";
+import OpsPanel from "@/features/git/OpsPanel.vue";
 import RepoHeader from "@/features/git/RepoHeader.vue";
+import StashesPanel from "@/features/git/StashesPanel.vue";
 
 import { errorMessage } from "@/api/client";
 import { gitApi } from "@/api/git";
 import type { GitRepoDetail, GitWriteAnswer } from "@/api/types";
 import { useGitStore } from "@/stores/git";
+import { useGitOpsStore } from "@/stores/gitOps";
 import { useSystemStore } from "@/stores/system";
-import { shortAgo } from "@/utils/git";
 
 const route = useRoute();
 const router = useRouter();
 const system = useSystemStore();
 const git = useGitStore();
+const ops = useGitOpsStore();
 const id = computed(() => String(route.params.repo ?? ""));
 
 const detail = ref<GitRepoDetail | null>(null);
@@ -110,8 +114,14 @@ function applyWrite(a: GitWriteAnswer) {
   git.upsert(a.repo);
 }
 
-const local = computed(() => d.value?.branches.filter((b) => !b.remote) ?? []);
-const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
+const dirty = computed(() => {
+  const c = d.value?.changes;
+  return !!c && c.staged.length + c.unstaged.length + c.conflicts.length > 0;
+});
+function applyDetail(x: GitRepoDetail) {
+  detail.value = x;
+  git.upsert(x.repo);
+}
 </script>
 
 <template>
@@ -130,6 +140,7 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
         :repo="d.repo"
         :branches="d.branches"
         :write-enabled="d.write_enabled"
+        @reload="load"
         @changed="
           (r) => {
             d!.repo = r;
@@ -162,8 +173,25 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
             >{{ t.n }}</span
           >
         </button>
+        <button
+          v-if="ops.of(d.repo.id).length && !ops.open[d.repo.id]"
+          type="button"
+          class="ml-auto flex items-center gap-1.5 self-center rounded px-2 py-1 font-mono text-[11px] text-muted hover:bg-hover hover:text-fg"
+          title="Show the git commands and terminals of this repository"
+          @click="ops.open = { ...ops.open, [d.repo.id]: true }"
+        >
+          <span
+            class="size-1.5 rounded-full"
+            :class="ops.running(d.repo.id) ? 'animate-pulse bg-ok' : 'bg-dim'"
+          />
+          {{ ops.of(d.repo.id).length }}
+          {{ ops.of(d.repo.id).length === 1 ? "session" : "sessions" }}
+        </button>
         <span
-          class="ml-auto self-center pr-2 font-mono text-[11px] text-dim"
+          class="self-center pr-2 font-mono text-[11px] text-dim"
+          :class="
+            ops.of(d.repo.id).length && !ops.open[d.repo.id] ? '' : 'ml-auto'
+          "
           title="Commits reachable from HEAD"
           >{{ d.commits.toLocaleString() }}
           {{ d.commits === 1 ? "commit" : "commits" }}</span
@@ -184,146 +212,27 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
           v-else-if="tab === 'history'"
           :repo="d.repo"
           :branches="d.branches"
+          :write-enabled="d.write_enabled"
+          @updated="applyDetail"
         />
 
-        <section v-else-if="tab === 'branches'" class="max-w-[1000px] p-4">
-          <div
-            v-for="list in [local, remote]"
-            :key="list === local ? 'l' : 'r'"
-            class="mb-5"
-          >
-            <h2 class="mb-1 text-[12px] font-semibold text-muted">
-              {{ list === local ? "Local" : "Remote" }}
-              <span class="font-mono font-normal">{{ list.length }}</span>
-            </h2>
-            <div
-              class="rounded-lg border border-line"
-              role="table"
-              :aria-label="
-                list === local ? 'Local branches' : 'Remote branches'
-              "
-            >
-              <div
-                role="row"
-                class="dd-branch-cols grid h-7 items-center gap-3 border-b border-line px-3 text-[11px] text-muted"
-              >
-                <span role="columnheader">branch</span>
-                <span role="columnheader">tracking</span>
-                <span role="columnheader">sync</span>
-                <span
-                  role="columnheader"
-                  :title="`behind · ahead of ${d.repo.base}`"
-                  >vs {{ d.repo.base || "base" }}</span
-                >
-                <span role="columnheader" class="text-right">updated</span>
-              </div>
-              <div
-                v-for="b in list"
-                :key="b.name"
-                role="row"
-                class="dd-branch-cols grid h-9 items-center gap-3 border-b border-line/60 px-3 last:border-b-0"
-              >
-                <span role="cell" class="flex min-w-0 items-center gap-2">
-                  <span
-                    class="truncate font-mono text-[12px]"
-                    :class="b.current ? 'font-semibold text-fg' : ''"
-                    >{{ b.name }}</span
-                  >
-                  <span
-                    v-if="b.current"
-                    class="rounded bg-accent-soft px-1 text-[10px] font-semibold text-accent-text"
-                    >HEAD</span
-                  >
-                  <span
-                    v-if="!b.merged && !b.current && !b.remote"
-                    class="text-[10.5px] text-warn-fg"
-                    >not merged</span
-                  >
-                </span>
-                <span
-                  role="cell"
-                  class="truncate font-mono text-[11px] text-muted"
-                >
-                  <template v-if="b.upstream"
-                    >→ {{ b.upstream
-                    }}<span v-if="b.upstream_gone" class="text-warn-fg">
-                      (gone)</span
-                    ></template
-                  >
-                  <template v-else-if="!b.remote">no upstream</template>
-                </span>
-                <span role="cell" class="font-mono text-[11px]">
-                  <span v-if="b.ahead" class="text-ok-fg">↑{{ b.ahead }} </span>
-                  <span v-if="b.behind" class="text-info-fg"
-                    >↓{{ b.behind }}</span
-                  >
-                  <span
-                    v-if="
-                      !b.ahead && !b.behind && b.upstream && !b.upstream_gone
-                    "
-                    class="text-dim"
-                    >✓</span
-                  >
-                </span>
-                <span
-                  role="cell"
-                  class="font-mono text-[11px]"
-                  :title="`behind · ahead of ${d.repo.base}`"
-                >
-                  <template v-if="d.repo.base && b.name !== d.repo.base"
-                    ><span :class="b.base_behind ? 'text-info-fg' : 'text-dim'"
-                      >↓{{ b.base_behind }}</span
-                    >
-                    <span class="text-dim">·</span>
-                    <span :class="b.base_ahead ? 'text-ok-fg' : 'text-dim'"
-                      >↑{{ b.base_ahead }}</span
-                    ></template
-                  >
-                  <span v-else-if="b.name === d.repo.base" class="text-dim"
-                    >base</span
-                  >
-                </span>
-                <span
-                  role="cell"
-                  class="text-right font-mono text-[11px] text-muted"
-                  >{{ shortAgo(b.last.time, now) }}</span
-                >
-              </div>
-              <p v-if="!list.length" class="px-3 py-2 text-[12px] text-muted">
-                None.
-              </p>
-            </div>
-          </div>
-        </section>
+        <BranchesPanel
+          v-else-if="tab === 'branches'"
+          :repo="d.repo"
+          :branches="d.branches"
+          :write-enabled="d.write_enabled"
+          :dirty="dirty"
+          @updated="applyDetail"
+        />
 
-        <section v-else-if="tab === 'stashes'" class="max-w-[900px] p-4">
-          <p v-if="!d.stashes.length" class="py-10 text-center text-muted">
-            No stashes.
-          </p>
-          <ul v-else class="rounded-lg border border-line">
-            <li
-              v-for="s in d.stashes"
-              :key="s.hash"
-              class="flex h-10 items-center gap-3 border-b border-line/60 px-3 last:border-b-0"
-            >
-              <span class="font-mono text-[11.5px] text-muted"
-                >stash@{{ "{" + s.index + "}" }}</span
-              >
-              <span class="min-w-0 flex-1 truncate">{{
-                s.message || "(no message)"
-              }}</span>
-              <span class="font-mono text-[11px] text-muted"
-                >{{ s.files }} {{ s.files === 1 ? "file" : "files" }}</span
-              >
-              <span v-if="s.branch" class="font-mono text-[11px] text-muted"
-                >⎇ {{ s.branch }}</span
-              >
-              <span class="font-mono text-[11px] text-dim">{{
-                shortAgo(s.time, now)
-              }}</span>
-            </li>
-          </ul>
-        </section>
+        <StashesPanel
+          v-else-if="tab === 'stashes'"
+          :repo="d.repo"
+          :stashes="d.stashes"
+          :write-enabled="d.write_enabled"
+          :dirty="changeTotal > 0"
+          @updated="applyDetail"
+        />
 
         <section v-else class="max-w-[900px] p-4">
           <p v-if="!d.remotes.length" class="py-10 text-center text-muted">
@@ -353,6 +262,7 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
         </section>
       </div>
       <p class="sr-only" aria-live="polite">{{ system.short(d.repo.dir) }}</p>
+      <OpsPanel :repo="d.repo" @finished="load" />
     </template>
   </div>
 </template>

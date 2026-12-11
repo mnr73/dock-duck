@@ -43,13 +43,16 @@ Treat the switch like giving someone a shell: with a password set, anyone who ca
 |---|---|
 | **Reading runs no repository code** | Overview, status, diffs, branches and stashes run `git` (argv, never a shell) with the repository's own fsmonitor, pager, external diff, textconv and filters switched off, so a repository copied from someone else cannot start a program by being looked at. Your global config (for example git-lfs) stays in effect. A test proves this for every read command |
 | **Not yours, not opened** | A repository owned by another user is shown as *not owned by you* and not read. DockDuck never adds a `safe.directory` exception |
-| **No network on its own** | Nothing contacts a remote until you click Fetch |
-| **Changes off by default** | Stage, discard, commit (and later checkout, pull, push) answer `403 git_read_only` until **Settings → Git** allows them. They run as the user DockDuck runs as, with that user's config, **hooks** and ssh keys |
+| **No network on its own** | Nothing contacts a remote until you click Fetch, Pull, Push or Fetch all. Local commands (stage, checkout, stash, merge of a local branch…) run with `protocol.allow=never`, so even a partial clone cannot reach out to fetch missing objects |
+| **No program as a remote** | Fetch, pull and push refuse the `ext::` and `fd::` transports whatever the repository's config says, so a remote URL cannot be a command line. A test proves the program does not start |
+| **Changes off by default** | Stage, discard, commit, checkout, branches, stashes, fetch / pull / push, merge / rebase / cherry-pick / revert / reset and Terminal here answer `403 git_read_only` until **Settings → Git** allows them. They run as the user DockDuck runs as, with that user's config, **hooks** and ssh keys |
+| **Terminal here is a shell** | It is the same as a terminal on the machine for whoever can log in to DockDuck; it sits behind the same switch and ends with it |
+| **Names, not commands** | Branch names are checked with `git check-ref-format` and passed after `--end-of-options`; cherry-pick, revert and reset take only a whole commit hash; stash actions carry the stash's hash. Deleting an unmerged branch needs its name typed back, a hard reset the commit's short hash |
 | **Hooks run on commit** | That is what you expect from husky or lint-staged, and it is why the switch exists: with a password set, anyone who can log in can run a repository's hooks by committing in it. Hooks get your login-shell PATH, no editor, no pager, no terminal prompt and none of the service manager's variables |
 | **No command from the browser** | A request names files that the server finds in the current change list; a path outside the repository or not in the list is refused. A commit message is written to a temporary file (passed with `-F`, deleted afterwards), never placed on the command line |
 | **Hunks match what you saw** | A hunk action carries a digest of the diff on screen; if the file changed since, nothing is applied |
 | **Discard needs a confirmation** | The API refuses a discard without `confirm: true` |
-| **Off again** | Turning changes off ends a commit that is running, with its hooks |
+| **Off again** | Turning changes off ends every git command and terminal that is running, with their hooks |
 
 ## What it does not do
 

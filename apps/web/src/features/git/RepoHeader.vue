@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { type Component, computed, ref } from "vue";
 
 import { toast } from "vue-sonner";
 
@@ -15,12 +15,14 @@ import {
   IconTerminal,
 } from "@/icons";
 
+import Menu, { type MenuItem } from "@/components/ui/Menu.vue";
 import Popover from "@/components/ui/Popover.vue";
 
 import { errorMessage } from "@/api/client";
 import { gitApi } from "@/api/git";
 import type { GitBranch, GitRepo } from "@/api/types";
 import { useGitStore } from "@/stores/git";
+import { useGitOpsStore } from "@/stores/gitOps";
 import { useSystemStore } from "@/stores/system";
 
 const props = defineProps<{
@@ -28,7 +30,10 @@ const props = defineProps<{
   branches: GitBranch[];
   writeEnabled: boolean;
 }>();
-const emit = defineEmits<{ changed: [repo: GitRepo] }>();
+const emit = defineEmits<{ changed: [repo: GitRepo]; reload: [] }>();
+
+const ops = useGitOpsStore();
+const busy = computed(() => ops.running(props.repo.id));
 
 const system = useSystemStore();
 const git = useGitStore();
@@ -81,27 +86,122 @@ async function pick(name: string) {
 }
 
 const progress = computed(() => r.value.progress);
-const lockTip = computed(() =>
-  props.writeEnabled
-    ? " — comes with the next Git update"
-    : " — turn on changes in Settings → Git",
-);
-const writes = computed(() => [
-  { key: "fetch", label: "Fetch", icon: IconGitFetch, count: "" },
-  {
-    key: "pull",
-    label: "Pull",
-    icon: IconGitPull,
-    count: r.value.behind ? `↓${r.value.behind}` : "",
-  },
-  {
-    key: "push",
-    label: "Push",
-    icon: IconGitPush,
-    count: r.value.ahead ? `↑${r.value.ahead}` : "",
-  },
-  { key: "term", label: "Terminal", icon: IconTerminal, count: "" },
-]);
+const lockTip = " — turn on changes in Settings → Git";
+const blocked = computed(() => r.value.problem === "not_owned");
+
+type Act = {
+  key: string;
+  label: string;
+  icon: Component;
+  count: string;
+  tip: string;
+  disabled: string;
+  run: () => void;
+  more?: MenuItem[];
+};
+const upstreamName = computed(() => r.value.upstream?.split("/")[0] ?? "");
+const writes = computed<Act[]>(() => {
+  const off = !props.writeEnabled
+    ? lockTip
+    : blocked.value
+      ? " — not your repository"
+      : "";
+  const detached = r.value.detached
+    ? "HEAD is detached: check out a branch first"
+    : "";
+  const noUp =
+    !r.value.upstream || r.value.upstream_gone
+      ? "This branch has no upstream to pull from"
+      : "";
+  return [
+    {
+      key: "fetch",
+      label: "Fetch",
+      icon: IconGitFetch,
+      count: "",
+      tip: `git fetch --all --prune${off}`,
+      disabled: off || (busy.value ? "Another git command is running" : ""),
+      run: () => void ops.start(r.value.id, "fetch"),
+    },
+    {
+      key: "pull",
+      label: "Pull",
+      icon: IconGitPull,
+      count: r.value.behind ? `↓${r.value.behind}` : "",
+      tip: `git pull --ff-only${off}`,
+      disabled:
+        off ||
+        detached ||
+        noUp ||
+        (busy.value ? "Another git command is running" : ""),
+      run: () => void ops.start(r.value.id, "pull"),
+      more: [
+        {
+          label: "Pull with rebase (autostash)",
+          onSelect: () => void ops.start(r.value.id, "pull", { rebase: true }),
+        },
+      ],
+    },
+    {
+      key: "push",
+      label: "Push",
+      icon: IconGitPush,
+      count: r.value.ahead ? `↑${r.value.ahead}` : "",
+      tip: r.value.upstream
+        ? `git push to ${r.value.upstream}${off}`
+        : `First push: sets the upstream on the remote${off}`,
+      disabled:
+        off || detached || (busy.value ? "Another git command is running" : ""),
+      run: () => void ops.start(r.value.id, "push"),
+      more: [
+        {
+          label: "Force push (with lease)…",
+          danger: true,
+          onSelect: () => {
+            if (
+              window.confirm(
+                `Force push ${r.value.branch}? Commits on ${r.value.upstream || "the remote"} that you do not have are replaced. --force-with-lease refuses if someone pushed since your last fetch.`,
+              )
+            )
+              void ops.start(r.value.id, "push", { force: true });
+          },
+        },
+      ],
+    },
+    {
+      key: "term",
+      label: "Terminal",
+      icon: IconTerminal,
+      count: "",
+      tip: `A shell in ${system.short(r.value.dir)}${off}`,
+      disabled: off,
+      run: () => void ops.start(r.value.id, "shell"),
+    },
+  ];
+});
+void upstreamName.value;
+
+const continuing = ref(false);
+async function abort() {
+  const p = progress.value;
+  if (!p) return;
+  if (
+    !window.confirm(
+      `Abort the ${p.kind}? Everything goes back to how it was before it started.`,
+    )
+  )
+    return;
+  continuing.value = true;
+  try {
+    await gitApi.abort(r.value.id);
+    toast.success(`${p.kind[0]!.toUpperCase()}${p.kind.slice(1)} aborted`);
+  } catch (e) {
+    toast.error("Couldn’t abort", { description: errorMessage(e) });
+  } finally {
+    continuing.value = false;
+    emit("reload");
+  }
+}
 </script>
 
 <template>
@@ -150,9 +250,31 @@ const writes = computed(() => [
         resolve {{ r.conflicts }}
         {{ r.conflicts === 1 ? "conflict" : "conflicts" }} to continue
       </span>
-      <span class="ml-auto text-[11.5px] text-muted"
-        >Continue and abort come with the next Git update; use a terminal
-        meanwhile.</span
+      <span v-if="writeEnabled" class="ml-auto flex gap-1.5">
+        <button
+          type="button"
+          :disabled="continuing || r.conflicts > 0 || busy"
+          :title="
+            r.conflicts
+              ? 'Resolve and stage every conflict first'
+              : `git ${progress.kind} --continue`
+          "
+          class="h-[26px] rounded-md bg-accent px-2.5 text-[12px] font-semibold text-accent-fg disabled:bg-raised disabled:text-dim"
+          @click="ops.start(r.id, 'continue')"
+        >
+          Continue
+        </button>
+        <button
+          type="button"
+          :disabled="continuing"
+          class="h-[26px] rounded-md border border-line-strong px-2.5 text-[12px] hover:bg-hover"
+          @click="abort"
+        >
+          Abort
+        </button>
+      </span>
+      <span v-else class="ml-auto text-[11.5px] text-muted"
+        >Turn on changes in Settings → Git to continue or abort.</span
       >
     </div>
 
@@ -320,22 +442,37 @@ const writes = computed(() => [
       </Popover>
 
       <div class="ml-auto flex shrink-0 gap-1">
-        <button
-          v-for="w in writes"
-          :key="w.key"
-          type="button"
-          disabled
-          :aria-label="w.label"
-          :title="`${w.label}${lockTip}`"
-          class="flex h-7 cursor-not-allowed items-center gap-1.5 rounded-md border border-dashed border-line-strong px-2 text-[12.5px] text-dim opacity-80"
-        >
-          <component :is="w.icon" class="size-3.5" />
-          <span class="hidden 2xl:inline">{{ w.label }}</span>
-          <span v-if="w.count" class="font-mono text-[11px]">{{
-            w.count
-          }}</span>
-          <IconSecret v-if="!writeEnabled" class="size-3" />
-        </button>
+        <div v-for="w in writes" :key="w.key" class="flex">
+          <button
+            type="button"
+            :disabled="!!w.disabled"
+            :aria-label="w.label"
+            :title="w.disabled || w.tip"
+            class="flex h-7 items-center gap-1.5 border border-line-strong px-2 text-[12.5px] hover:bg-hover disabled:cursor-not-allowed disabled:border-dashed disabled:text-dim"
+            :class="w.more && !w.disabled ? 'rounded-l-md' : 'rounded-md'"
+            @click="w.run()"
+          >
+            <component :is="w.icon" class="size-3.5" />
+            <span class="hidden 2xl:inline">{{ w.label }}</span>
+            <span v-if="w.count" class="font-mono text-[11px]">{{
+              w.count
+            }}</span>
+            <IconSecret v-if="!writeEnabled" class="size-3" />
+          </button>
+          <Menu v-if="w.more && !w.disabled" :items="w.more" align="end">
+            <template #trigger="{ toggle, open: o }">
+              <button
+                type="button"
+                :aria-label="`More ${w.label} options`"
+                :aria-expanded="o"
+                class="grid h-7 w-5 place-items-center rounded-r-md border border-l-0 border-line-strong text-muted hover:bg-hover hover:text-fg"
+                @click="toggle"
+              >
+                <IconChevronDown class="size-3" />
+              </button>
+            </template>
+          </Menu>
+        </div>
       </div>
     </header>
   </div>

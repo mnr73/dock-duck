@@ -100,14 +100,65 @@ there) and its files with `+`/`−`. Click a file for its diff.
 files changed since the two split (each with its diff). Type or pick any branch, tag
 or commit; ⇄ swaps the sides. *Compare with HEAD* on a commit fills it in.
 
-The graph, search and compare only read; nothing in History changes a repository.
+The graph, search and compare only read. With changes allowed, the **⋯** menu of a
+commit offers: check out (detached), create a branch here, cherry-pick it onto the
+current branch, revert it, and reset the current branch to it — soft (changes stay
+staged), mixed (changes stay in your files) or hard, which throws changes away and
+asks you to type the commit's short hash.
+
+### Branches
+
+Local and remote branches with their upstream, `↑`/`↓` against it, behind/ahead of
+the base branch, *not merged* and when they last changed. Filter by name.
+
+- **Checkout.** With uncommitted changes DockDuck asks first: *Stash them* (saved
+  in the stash list with a note), *Take them along* (git keeps them if they do not
+  clash with the other branch) or cancel. A remote branch checks out as a local
+  branch that tracks it.
+- **New branch** from `HEAD` or any branch, tag or commit, and check it out or not.
+- **Rename**, and **delete**: a merged branch after a confirmation; a branch with
+  commits found nowhere else only after you type its name.
+- **Merge into** / **Rebase onto** the current branch, from a branch's menu (only
+  with a clean working tree).
+
+### Stashes
+
+Save the working tree (optionally with untracked files) with a message; **Apply**,
+**Pop** or **Drop** a stash. Drop asks first. Each action names the stash by its
+hash too, so a list that changed in a terminal meanwhile is refused, not misread.
+
+### Fetch, pull, push and the terminal
+
+These run as live sessions in a panel under the page, one tab each, with git's real
+output. When ssh needs a key passphrase, a host key answer or a password, it asks
+right there; DockDuck stores nothing you type.
+
+| Button | Runs |
+|---|---|
+| Fetch | `git fetch --all --prune` |
+| Pull | `git pull --ff-only`; the arrow offers *Pull with rebase* (`--rebase --autostash`) |
+| Push | `git push`; the first push of a branch sets its upstream on the remote (`origin`, or the only remote). The arrow offers *Force push*, which uses `--force-with-lease` after a confirmation |
+| Terminal | your login shell in the repository folder |
+
+One git command runs at a time per repository; terminals are separate. **Hide**
+keeps them running (the tab bar shows *N sessions* to bring the panel back), and they
+are still there after a page reload. Closing a running tab asks first.
+
+**Merge, rebase, cherry-pick or revert stops on a conflict:** the banner above the
+tabs shows what is in progress and how many files conflict. Fix the files, mark them
+resolved in Changes, then **Continue**; **Abort** puts everything back as before.
+
+**Fetch all** on the overview fetches every repository with a remote, a few at a
+time, without a terminal: a key with a passphrase cannot be asked for, so that
+repository shows *fetch failed* (hover for git's reason) — fetch it from its own page.
 
 ## Settings → Git
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Allow changes to repositories | off | Stage, discard and commit from DockDuck |
+| Allow changes to repositories | off | Stage, commit, branches, stashes, fetch / pull / push, merge and rebase, and Terminal here |
 
 Git runs as the user DockDuck runs as, with that user's git config, hooks and ssh keys.
-Turning the switch off stops a commit that is running (and its hooks) at once.
+Turning the switch off stops every git command and terminal that is running (and
+their hooks) at once.
 See [Security](../server/security.md#git).

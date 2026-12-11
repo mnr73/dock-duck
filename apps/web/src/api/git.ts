@@ -4,8 +4,11 @@ import type {
     GitComparison,
     GitDiff,
     GitDiffKind,
+    GitFetchResult,
     GitIdentity,
     GitLogPage,
+    GitOp,
+    GitOpOptions,
     GitOverview,
     GitRepo,
     GitRepoDetail,
@@ -95,6 +98,53 @@ export const gitApi = {
             amend,
             ...size,
         }),
+    // everyday commands; quick ones answer the fresh repository detail
+    checkout: (
+        id: string,
+        branch: string,
+        o: { stash?: boolean; carry?: boolean; detach?: boolean } = {},
+    ) => api.post<GitRepoDetail>(`${repo(id)}/checkout`, { branch, ...o }),
+    createBranch: (id: string, name: string, from: string, checkout: boolean) =>
+        api.post<GitRepoDetail>(`${repo(id)}/branches`, {
+            name,
+            from,
+            checkout,
+        }),
+    renameBranch: (id: string, from: string, to: string) =>
+        api.post<GitRepoDetail>(`${repo(id)}/branches/rename`, { from, to }),
+    deleteBranch: (id: string, name: string, confirm = "") =>
+        api.post<GitRepoDetail>(`${repo(id)}/branches/delete`, {
+            name,
+            confirm,
+        }),
+    stashSave: (id: string, message: string, untracked: boolean) =>
+        api.post<GitRepoDetail>(`${repo(id)}/stash`, { message, untracked }),
+    stashAction: (
+        id: string,
+        action: "apply" | "pop" | "drop",
+        index: number,
+        hash: string,
+    ) =>
+        api.post<GitRepoDetail>(`${repo(id)}/stash/action`, {
+            action,
+            index,
+            hash,
+            confirm: action === "drop",
+        }),
+    reset: (
+        id: string,
+        sha: string,
+        mode: "soft" | "mixed" | "hard",
+        confirm = "",
+    ) => api.post<GitRepoDetail>(`${repo(id)}/reset`, { sha, mode, confirm }),
+    abort: (id: string) => api.post<GitRepoDetail>(`${repo(id)}/abort`),
+    run: (
+        id: string,
+        op: GitOp,
+        o: GitOpOptions = {},
+        size?: { cols: number; rows: number },
+    ) => api.post<TerminalInfo>(`${repo(id)}/run/${op}`, { ...o, ...size }),
+    fetchAll: () => api.post<{ results: GitFetchResult[] }>("/git-fetch-all"),
     sessions: (id: string) => api.get<TerminalInfo[]>(`${repo(id)}/sessions`),
     setBase: (id: string, branch: string) =>
         api.put<GitRepo>(`${repo(id)}/base`, { branch }),

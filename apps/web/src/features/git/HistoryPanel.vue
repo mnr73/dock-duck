@@ -22,7 +22,13 @@ import Spinner from "@/components/ui/Spinner.vue";
 
 import { errorMessage } from "@/api/client";
 import { gitApi } from "@/api/git";
-import type { GitBranch, GitLogCommit, GitRef, GitRepo } from "@/api/types";
+import type {
+  GitBranch,
+  GitLogCommit,
+  GitRef,
+  GitRepo,
+  GitRepoDetail,
+} from "@/api/types";
 import { avatarHue, initials, refChips, shortAgo } from "@/utils/git";
 import {
   addCommits,
@@ -35,7 +41,12 @@ import {
 import CommitDetail from "./CommitDetail.vue";
 import ComparePanel from "./ComparePanel.vue";
 
-const props = defineProps<{ repo: GitRepo; branches: GitBranch[] }>();
+const props = defineProps<{
+  repo: GitRepo;
+  branches: GitBranch[];
+  writeEnabled?: boolean;
+}>();
+const emit = defineEmits<{ updated: [d: GitRepoDetail] }>();
 
 const ROW = 30;
 const LANE = 14;
@@ -297,6 +308,11 @@ const refOptions = computed(() => [
   "HEAD",
   ...props.branches.map((b) => b.name),
 ]);
+
+/** a commit-menu command changed the branch; the graph reloads when HEAD moves */
+function onChanged(d: GitRepoDetail) {
+  emit("updated", d);
+}
 </script>
 
 <template>
@@ -618,6 +634,8 @@ const refOptions = computed(() => [
         v-if="selected"
         :repo="repo"
         :sha="selected"
+        :write-enabled="writeEnabled"
+        @changed="onChanged"
         @pick="(h) => reveal(h)"
         @compare="compareWithHead"
         @close="selected = null"

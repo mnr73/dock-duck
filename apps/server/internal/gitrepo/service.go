@@ -25,9 +25,11 @@ type Service struct {
 
 	mu    sync.Mutex
 	found []Found
-	key   string
-	at    time.Time
-	now   func() time.Time
+	// fetchErr: the last Fetch all error per repository (shown as "fetch failed")
+	fetchErr map[string]string
+	key      string
+	at       time.Time
+	now      func() time.Time
 }
 
 func (s *Service) clock() time.Time {
@@ -114,6 +116,7 @@ func (s *Service) Overview(ctx context.Context, force bool) ([]Overview, error) 
 			defer wg.Done()
 			defer func() { <-sem }()
 			out[i] = s.Git.overview(ctx, f, s.BaseWant(f.ID))
+			out[i].FetchError = s.FetchError(f.ID)
 		}()
 	}
 	wg.Wait()
@@ -122,7 +125,9 @@ func (s *Service) Overview(ctx context.Context, force bool) ([]Overview, error) 
 
 // One reads a single repository's overview row.
 func (s *Service) One(ctx context.Context, f Found) Overview {
-	return s.Git.overview(ctx, f, s.BaseWant(f.ID))
+	o := s.Git.overview(ctx, f, s.BaseWant(f.ID))
+	o.FetchError = s.FetchError(f.ID)
+	return o
 }
 
 // Changes returns the working-tree changes of a repository.

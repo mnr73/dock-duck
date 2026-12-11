@@ -445,6 +445,8 @@ export interface GitRepo {
     last?: GitCommit;
     progress?: GitProgress;
     fetched_at?: string;
+    /** the last "Fetch all" of this repository failed (git's reason) */
+    fetch_error?: string;
     problem?: "not_owned" | "unreadable" | "timeout";
 }
 
@@ -586,4 +588,28 @@ export interface GitComparison {
 export interface GitSearchResult {
     hashes: string[];
     truncated: boolean;
+}
+
+export type GitOp =
+    | "fetch"
+    | "pull"
+    | "push"
+    | "merge"
+    | "rebase"
+    | "continue"
+    | "shell"
+    | "cherry-pick"
+    | "revert";
+
+export interface GitOpOptions {
+    rebase?: boolean;
+    force?: boolean;
+    rev?: string;
+    remote?: string;
+}
+
+export interface GitFetchResult {
+    id: string;
+    ok: boolean;
+    error?: string;
 }

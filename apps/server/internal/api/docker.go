@@ -90,7 +90,17 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 		mux.HandleFunc("POST /api/v1/git/{repo}/unstage", h.requireGitWrite(h.gitUnstage))
 		mux.HandleFunc("POST /api/v1/git/{repo}/discard", h.requireGitWrite(h.gitDiscard))
 		mux.HandleFunc("POST /api/v1/git/{repo}/hunk", h.requireGitWrite(h.gitHunk))
+		mux.HandleFunc("POST /api/v1/git/{repo}/checkout", h.requireGitWrite(h.gitCheckout))
+		mux.HandleFunc("POST /api/v1/git/{repo}/branches", h.requireGitWrite(h.gitBranchCreate))
+		mux.HandleFunc("POST /api/v1/git/{repo}/branches/rename", h.requireGitWrite(h.gitBranchRename))
+		mux.HandleFunc("POST /api/v1/git/{repo}/branches/delete", h.requireGitWrite(h.gitBranchDelete))
+		mux.HandleFunc("POST /api/v1/git/{repo}/stash", h.requireGitWrite(h.gitStashSave))
+		mux.HandleFunc("POST /api/v1/git/{repo}/stash/action", h.requireGitWrite(h.gitStashAction))
+		mux.HandleFunc("POST /api/v1/git/{repo}/abort", h.requireGitWrite(h.gitAbort))
+		mux.HandleFunc("POST /api/v1/git/{repo}/reset", h.requireGitWrite(h.gitReset))
+		mux.HandleFunc("POST /api/v1/git-fetch-all", h.requireGitWrite(h.gitFetchAll))
 		if d.Terminals != nil {
+			mux.HandleFunc("POST /api/v1/git/{repo}/run/{op}", h.requireGitWrite(h.gitRun))
 			mux.HandleFunc("POST /api/v1/git/{repo}/commit", h.requireGitWrite(h.gitCommitStart))
 			mux.HandleFunc("GET /api/v1/git/{repo}/sessions", h.gitSessions)
 		}

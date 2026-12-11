@@ -158,6 +158,25 @@ Every route below answers 403 `git_read_only` while `git_write_enabled` is false
 | `POST /git/{repo}/commit` `{message, amend, cols?, rows?}` | 201 terminal session `{kind: "git", title: "git commit" …}`; output on `/ws/v1/terminals/{id}`. 422 `cannot_commit` (nothing staged, empty message without amend, conflicts, no user.name/email, no commit to amend), 409 `already_running`, 429 `too_many` |
 | `GET /git/{repo}/sessions` | git sessions of that repository |
 
+### Everyday commands (phase 20)
+
+Same switch (403 `git_read_only`). Quick commands answer the fresh repository detail (as `GET /git/{repo}`); long ones answer 201 with a terminal session of kind `git`.
+
+| Endpoint | Answer |
+|---|---|
+| `POST /git/{repo}/checkout` `{branch, stash?, carry?, detach?}` | 409 `dirty` with uncommitted changes unless `stash` (saved as "DockDuck: before switching to …") or `carry`; `origin/x` checks out a local `x` tracking it; `detach` with a commit id |
+| `POST /git/{repo}/branches` `{name, from?, checkout?}` | name checked with `git check-ref-format --branch`; 409 `exists` |
+| `POST /git/{repo}/branches/rename` `{from, to}` | 409 `exists` |
+| `POST /git/{repo}/branches/delete` `{name, confirm?}` | the current branch is refused; 409 `not_merged` unless `confirm == name` |
+| `POST /git/{repo}/stash` `{message, untracked}` | 422 `not_changed` when there is nothing to stash |
+| `POST /git/{repo}/stash/action` `{action, index, hash, confirm}` | `apply`/`pop`/`drop`; `drop` needs `confirm: true`; 409 `stale` when `stash@{index}` is not `hash` |
+| `POST /git/{repo}/reset` `{sha, mode, confirm}` | whole hash; `soft`/`mixed`/`hard`; `hard` needs `confirm` = `sha[:7]` (409 `confirm`); refused during a merge/rebase |
+| `POST /git/{repo}/abort` | `merge`/`rebase`/`cherry-pick`/`revert`/`am --abort`; 422 `cannot_run` when nothing is in progress |
+| `POST /git/{repo}/run/{op}` `{rebase?, force?, rev?, remote?, cols?, rows?}` | 201 session. `fetch` (`--all --prune`, or `remote`), `pull` (`--ff-only`; `rebase` → `--rebase --autostash`), `push` (`force` → `--force-with-lease`; no upstream → `--set-upstream origin\|<only remote> <branch>`), `merge`/`rebase` (`rev`, clean tree only), `cherry-pick`/`revert` (`rev` = whole hash, clean tree only), `continue`, `shell` (login shell in the folder). One command per repository at a time (409 `already_running`, shells excepted); 409 `dirty`; 422 `cannot_run` |
+| `POST /git-fetch-all` | `{results: [{id, ok, error?}]}`: `git fetch --all --prune` in every repository with a remote, 4 at a time, 60 s each, no terminal (`GIT_TERMINAL_PROMPT=0`, `SSH_ASKPASS_REQUIRE=never`, own session without a controlling tty, so nothing can wait for a passphrase); a failure is kept and shown as `fetch_error` on the overview row until the next successful fetch |
+
+Network commands (`fetch`, `pull`, `push`, fetch all) run with `protocol.ext.allow=never` and `protocol.fd.allow=never`; every other command with `protocol.allow=never`.
+
 A git refusal (`patch does not apply`, a hook's text) is 422 `git_refused` with git's first stderr lines. Turning `git_write_enabled` off ends every git session.
 
 Settings gain `git_write_enabled` (default false) and `git_base` (`default` \| `develop` \| `upstream`, invalid → 400 `invalid_git_base`).

@@ -79,6 +79,12 @@ export function badges(r: GitRepo): GitBadge[] {
             tone: "warn",
             title: `HEAD is detached at ${r.head ?? "a commit"}`,
         });
+    if (r.fetch_error)
+        out.push({
+            label: "fetch failed",
+            tone: "err",
+            title: `The last Fetch all failed: ${r.fetch_error}`,
+        });
     if (r.upstream_gone)
         out.push({
             label: "upstream gone",

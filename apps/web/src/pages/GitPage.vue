@@ -8,6 +8,7 @@ import {
   useWindowFocus,
   whenever,
 } from "@vueuse/core";
+import { toast } from "vue-sonner";
 
 import {
   IconDensityComfy,
@@ -23,6 +24,7 @@ import Spinner from "@/components/ui/Spinner.vue";
 
 import RepoRow from "@/features/git/RepoRow.vue";
 
+import { errorMessage } from "@/api/client";
 import { useGitStore } from "@/stores/git";
 import { useSystemStore } from "@/stores/system";
 import { FILTERS, SORTS } from "@/utils/git";
@@ -50,6 +52,25 @@ const fetchedText = computed(() =>
 );
 
 const ro = computed(() => git.view && !git.view.write_enabled);
+
+async function fetchAll() {
+  try {
+    const r = await git.fetchAll();
+    if (r.failed)
+      toast.warning(
+        `Fetched ${r.total - r.failed} of ${r.total} repositories`,
+        {
+          description: `${r.failed} failed: see “fetch failed” in the list`,
+        },
+      );
+    else
+      toast.success(
+        `Fetched ${r.total} ${r.total === 1 ? "repository" : "repositories"}`,
+      );
+  } catch (e) {
+    toast.error("Fetch all failed", { description: errorMessage(e) });
+  }
+}
 const columns = [
   "repository",
   "branch",
@@ -102,16 +123,18 @@ const empty = computed(
         </button>
         <button
           type="button"
-          disabled
+          :disabled="!!ro || git.fetching"
           :title="
             ro
               ? 'Fetch all is off — turn on changes in Settings → Git'
-              : 'git fetch --all --prune in every repository — comes with the next Git update'
+              : 'git fetch --all --prune in every repository with a remote. Keys that need a passphrase fail here: fetch those from the repository page'
           "
-          class="flex h-7 cursor-not-allowed items-center gap-1.5 rounded-md border border-line-strong bg-raised px-3 text-[12.5px] font-medium text-dim"
+          class="flex h-7 items-center gap-1.5 rounded-md border border-line-strong px-3 text-[12.5px] font-medium hover:bg-hover disabled:cursor-not-allowed disabled:bg-raised disabled:text-dim"
+          @click="fetchAll"
         >
-          <IconGitFetch class="size-3.5" />
-          Fetch all
+          <Spinner v-if="git.fetching" class="size-3.5" />
+          <IconGitFetch v-else class="size-3.5" />
+          {{ git.fetching ? "Fetching…" : "Fetch all" }}
           <IconSecret v-if="ro" class="size-3" />
         </button>
       </div>

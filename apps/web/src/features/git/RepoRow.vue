@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { useRouter } from "vue-router";
+
 import {
   IconBranch,
   IconExternal,
@@ -12,6 +14,7 @@ import {
 } from "@/icons";
 
 import type { GitRepo } from "@/api/types";
+import { useGitOpsStore } from "@/stores/gitOps";
 import { useSystemStore } from "@/stores/system";
 import {
   TONE_TEXT,
@@ -59,14 +62,27 @@ const syncTip = computed(() =>
     : "No upstream branch",
 );
 
-/** The hover actions. Write actions wait for the write switch (and come in phase 20). */
+/**
+ * The hover actions. A command opens the repository page with its live output
+ * (ssh may ask for a passphrase there).
+ */
+const ops = useGitOpsStore();
+const router = useRouter();
+async function runAction(key: string) {
+  const op = (
+    { fetch: "fetch", pull: "pull", push: "push", term: "shell" } as const
+  )[key as "fetch"];
+  if (!op || !props.writeEnabled || blocked.value) return;
+  await router.push(`/git/${r.value.id}`);
+  void ops.start(r.value.id, op);
+}
 const actions = computed(() => {
   const s = (k: number, w: string) => `${k} commit${k === 1 ? "" : "s"}${w}`;
   const off = blocked.value
     ? "Git refuses this repository: it is owned by another user"
     : !props.writeEnabled
       ? " — turn on changes in Settings → Git"
-      : " — comes with the next Git update";
+      : "";
   return [
     {
       key: "fetch",
@@ -249,10 +265,11 @@ const relPath = computed(() => {
         v-for="a in actions"
         :key="a.key"
         type="button"
-        disabled
+        :disabled="!writeEnabled || blocked"
         :aria-label="a.label"
         :title="a.tip"
-        class="relative grid size-[26px] cursor-not-allowed place-items-center rounded-[5px] text-dim/70"
+        class="relative grid size-[26px] place-items-center rounded-[5px] text-muted hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:text-dim/70 disabled:hover:bg-transparent"
+        @click.stop="runAction(a.key)"
       >
         <component :is="a.icon" class="size-[15px]" />
         <IconSecret

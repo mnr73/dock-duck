@@ -189,6 +189,8 @@ type Overview struct {
 	Last      *Commit    `json:"last,omitempty"`
 	Progress  *Progress  `json:"progress,omitempty"`
 	FetchedAt *time.Time `json:"fetched_at,omitempty"`
+	// FetchError: the last "Fetch all" of this repository failed (git's reason).
+	FetchError string `json:"fetch_error,omitempty"`
 	// Problem is set when the repository could not be read: not_owned (owned by
 	// another user; git refuses it), unreadable, or timeout.
 	Problem string `json:"problem,omitempty"`

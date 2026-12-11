@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -17,7 +18,8 @@ import (
 // writes are behind settings.git_write_enabled. What stays off: the pager, prompts,
 // network transports, colour, and optional locks of reads.
 
-// writeFlags go before every write subcommand.
+// writeFlags go before every write subcommand. Local writes need no transport; the
+// network commands add networkFlags (no ext:: or fd:: remotes).
 var writeFlags = []string{
 	"--no-pager",
 	"--literal-pathspecs",
@@ -25,7 +27,6 @@ var writeFlags = []string{
 	"-c", "core.fsmonitor=false", // a daemon is not needed for one stage; it is a program from config
 	"-c", "core.quotePath=false",
 	"-c", "color.ui=false",
-	"-c", "protocol.allow=never",
 	"-c", "advice.detachedHead=false",
 }
 
@@ -48,7 +49,14 @@ func (g Git) write(ctx context.Context, dir, path string, stdin []byte, args ...
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	argv := append(append([]string{"-C", dir}, writeFlags...), args...)
+	flags := writeFlags
+	if len(args) > 0 && args[0] == "stash" {
+		// `stash push -u` finds untracked files with the pathspec ":/", which
+		// --literal-pathspecs reads as a file named ":/": they would stay behind.
+		// No stash command here takes a path from the client.
+		flags = slices.DeleteFunc(slices.Clone(writeFlags), func(s string) bool { return s == "--literal-pathspecs" })
+	}
+	argv := append(append(append([]string{"-C", dir}, flags...), localFlags...), args...)
 	cmd := exec.CommandContext(ctx, bin, argv...)
 	cmd.Env = withPath(env(), path)
 	cmd.Dir = dir
@@ -340,7 +348,7 @@ func (s *Service) CommitSpec(ctx context.Context, f Found, message string, amend
 	if err != nil {
 		return CommitCommand{}, err
 	}
-	argv := append([]string{bin, "-C", f.Dir}, writeFlags...)
+	argv := append(append([]string{bin, "-C", f.Dir}, writeFlags...), localFlags...)
 	argv = append(argv, "commit", "--cleanup=strip")
 	display := "git commit"
 	var file string

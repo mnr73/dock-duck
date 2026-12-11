@@ -255,3 +255,11 @@ describe("ref chips", () => {
         expect(r.chips.map((c) => c.kind)).toEqual(["head", "local"]);
     });
 });
+
+it("a failed Fetch all shows as a badge", () => {
+    const r = repo({
+        name: "a",
+        fetch_error: "Permission denied (publickey).",
+    });
+    expect(badges(r).map((b) => b.label)).toContain("fetch failed");
+});
