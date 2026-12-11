@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 
+import type { Language } from "@codemirror/language";
 import { useStorage } from "@vueuse/core";
 
 import type { GitDiff } from "@/api/types";
@@ -13,6 +14,7 @@ import {
   splitRows,
   wordDiff,
 } from "@/utils/diff";
+import { hunkTokens, languageFor, mergeMarks } from "@/utils/syntax";
 
 /**
  * One file's diff, side-by-side or unified, with word-level marks and folded runs
@@ -98,6 +100,33 @@ const lineBg = (l?: DiffLine) =>
         ? "bg-err/10"
         : "";
 const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
+
+// ---- syntax colours (loaded per file type; plain text until the parser is in) ----
+const lang = shallowRef<Language | null>(null);
+watch(
+  () => props.diff.path,
+  async (path) => {
+    lang.value = null;
+    const l = await languageFor(path);
+    if (path === props.diff.path) lang.value = l;
+  },
+  { immediate: true },
+);
+const tokens = computed(() => {
+  const l = lang.value;
+  if (!l || props.diff.binary) return [];
+  return parsed.value.hunks.map((h) => hunkTokens(h, l));
+});
+type Piece = { text: string; cls: string; mark: boolean };
+/** what to draw for one line: syntax tokens with the changed words marked */
+function pieces(hi: number, l: DiffLine): Piece[] {
+  const toks = tokens.value[hi]?.get(l) ?? [{ text: l.text, cls: "" }];
+  return mergeMarks(toks, marks.value[hi]?.get(l));
+}
+const pieceClass = (p: Piece, l: DiffLine) => [
+  p.cls,
+  p.mark ? `${markBg(l)} rounded-[2px]` : "",
+];
 </script>
 
 <template>
@@ -251,16 +280,14 @@ const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
                   class="pl-2 align-top break-all whitespace-pre-wrap"
                   :class="lineBg(r.item.left)"
                 >
-                  <template v-if="r.item.left && marks[hi]?.get(r.item.left)"
+                  <template v-if="r.item.left"
                     ><span
-                      v-for="(s, si) in marks[hi]!.get(r.item.left)"
-                      :key="si"
-                      :class="
-                        s.mark ? `${markBg(r.item.left)} rounded-[2px]` : ''
-                      "
-                      >{{ s.text }}</span
+                      v-for="(p, pi) in pieces(hi, r.item.left)"
+                      :key="pi"
+                      :class="pieceClass(p, r.item.left)"
+                      >{{ p.text }}</span
                     ></template
-                  ><template v-else>{{ r.item.left?.text }}</template>
+                  >
                 </td>
                 <td
                   class="select-none border-x border-line/50 pr-2 text-right align-top text-dim"
@@ -281,16 +308,14 @@ const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
                   class="pl-2 align-top break-all whitespace-pre-wrap"
                   :class="lineBg(r.item.right)"
                 >
-                  <template v-if="r.item.right && marks[hi]?.get(r.item.right)"
+                  <template v-if="r.item.right"
                     ><span
-                      v-for="(s, si) in marks[hi]!.get(r.item.right)"
-                      :key="si"
-                      :class="
-                        s.mark ? `${markBg(r.item.right)} rounded-[2px]` : ''
-                      "
-                      >{{ s.text }}</span
+                      v-for="(p, pi) in pieces(hi, r.item.right)"
+                      :key="pi"
+                      :class="pieceClass(p, r.item.right)"
+                      >{{ p.text }}</span
                     ></template
-                  ><template v-else>{{ r.item.right?.text }}</template>
+                  >
                 </td>
               </tr>
             </template>
@@ -372,15 +397,11 @@ const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
                   }}
                 </td>
                 <td class="pr-2 align-top break-all whitespace-pre-wrap">
-                  <template v-if="marks[hi]?.get(r.item)"
-                    ><span
-                      v-for="(s, si) in marks[hi]!.get(r.item)"
-                      :key="si"
-                      :class="s.mark ? `${markBg(r.item)} rounded-[2px]` : ''"
-                      >{{ s.text }}</span
-                    ></template
-                  ><template v-else>{{ r.item.text }}</template
-                  ><span
+                  <span
+                    v-for="(p, pi) in pieces(hi, r.item)"
+                    :key="pi"
+                    :class="pieceClass(p, r.item)"
+                    >{{ p.text }}</span><span
                     v-if="r.item.noNewline"
                     class="ml-2 font-sans text-[10.5px] text-dim"
                     >no newline at end</span

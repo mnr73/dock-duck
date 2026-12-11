@@ -13,7 +13,7 @@ import {
   IconTerminal,
 } from "@/icons";
 
-import type { GitRepo } from "@/api/types";
+import type { GitBranchSync, GitRepo } from "@/api/types";
 import { useGitOpsStore } from "@/stores/gitOps";
 import { useSystemStore } from "@/stores/system";
 import {
@@ -114,6 +114,11 @@ const actions = computed(() => {
 });
 
 const hue = computed(() => avatarHue(r.value.last?.author ?? ""));
+const toPush = computed(() => r.value.branches_ahead ?? []);
+const toPull = computed(() => r.value.branches_behind ?? []);
+const syncList = (l: GitBranchSync[], k: "ahead" | "behind") =>
+  l.map((b) => `${b.name}  ${k === "ahead" ? "↑" : "↓"}${b[k]}`).join("\n") +
+  (l.length === 20 ? "\n…" : "");
 /** the path below its root (the group header shows the root): "shiva/erp-back" */
 const relPath = computed(() => {
   const root = r.value.root.replace(/\/$/, "");
@@ -148,7 +153,11 @@ const relPath = computed(() => {
       >
     </span>
 
-    <span role="cell" class="min-w-0">
+    <span
+      role="cell"
+      class="flex min-w-0"
+      :class="compact ? 'items-center gap-1.5' : 'flex-col items-start'"
+    >
       <span
         :title="branchTip"
         class="inline-flex h-[22px] max-w-full items-center gap-1.5 rounded-[5px] border px-[7px] font-mono text-[11.5px]"
@@ -160,6 +169,34 @@ const relPath = computed(() => {
       >
         <IconBranch class="size-3 shrink-0 opacity-70" />
         <span class="truncate">{{ branchLabel }}</span>
+      </span>
+      <span
+        v-if="r.branches > 1 || toPush.length || toPull.length"
+        class="flex shrink-0 items-center gap-1.5 font-mono text-[11px]"
+        :class="compact ? '' : 'mt-0.5'"
+      >
+        <span
+          v-if="r.branches > 1"
+          class="text-muted"
+          :title="`${r.branches} local branches${r.branches_local_only ? ` · ${r.branches_local_only} never pushed` : ''}`"
+          >{{ compact ? `${r.branches}⎇` : `${r.branches} branches` }}</span
+        >
+        <span
+          v-if="toPush.length"
+          class="text-ok-fg"
+          :title="`Branches with commits to push:\n${syncList(toPush, 'ahead')}`"
+          >{{
+            compact ? `⎇${toPush.length}↑` : `${toPush.length} to push`
+          }}</span
+        >
+        <span
+          v-if="toPull.length"
+          class="text-info-fg"
+          :title="`Branches with commits to pull:\n${syncList(toPull, 'behind')}`"
+          >{{
+            compact ? `⎇${toPull.length}↓` : `${toPull.length} to pull`
+          }}</span
+        >
       </span>
     </span>
 

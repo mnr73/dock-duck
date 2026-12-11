@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 
+import type { Language } from "@codemirror/language";
 import { useStorage } from "@vueuse/core";
 
 import { IconBlame, IconFileHistory } from "@/icons";
@@ -17,6 +18,7 @@ import {
   isUncommitted,
   splitPath,
 } from "@/utils/reading";
+import { type Token, languageFor, tokenize } from "@/utils/syntax";
 
 import DiffView from "./DiffView.vue";
 
@@ -60,6 +62,23 @@ async function loadBlame() {
   }
 }
 const blocks = computed(() => (blame.value ? blameBlocks(blame.value) : []));
+
+// syntax colours for the whole file (one parse); plain until the parser is loaded
+const lang = shallowRef<Language | null>(null);
+watch(
+  () => props.path,
+  async (p) => {
+    lang.value = null;
+    const l = await languageFor(p);
+    if (p === props.path) lang.value = l;
+  },
+  { immediate: true },
+);
+const coloured = computed<Token[][]>(() => {
+  const b = blame.value;
+  if (!b || !lang.value || b.lines.length > 20000) return [];
+  return tokenize(b.lines.map((l) => l.text).join("\n"), lang.value);
+});
 const age = computed(() => (blame.value ? ageScale(blame.value) : () => 0));
 /** first line of each block -> the block (the gutter label shows once per block) */
 const blockAt = computed(() => new Map(blocks.value.map((b) => [b.start, b])));
@@ -310,9 +329,16 @@ const date = (t: number) => new Date(t * 1000).toLocaleString();
             <span role="cell" class="pr-2 text-right text-dim select-none">{{
               i + 1
             }}</span>
-            <span role="cell" class="pl-2 break-all whitespace-pre-wrap">{{
-              l.text
-            }}</span>
+            <span role="cell" class="pl-2 break-all whitespace-pre-wrap"
+              ><template v-if="coloured[i]"
+                ><span
+                  v-for="(tk, ti) in coloured[i]"
+                  :key="ti"
+                  :class="tk.cls"
+                  >{{ tk.text }}</span
+                ></template
+              ><template v-else>{{ l.text }}</template></span
+            >
           </div>
         </div>
       </template>

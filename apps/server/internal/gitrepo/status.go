@@ -186,6 +186,13 @@ type Overview struct {
 	Conflicts int `json:"conflicts"`
 	Stashes   int `json:"stashes"`
 
+	// Local branches: how many, and which have commits to push (ahead of their
+	// upstream), commits to pull (behind), or no upstream at all.
+	Branches       int          `json:"branches"`
+	BranchesAhead  []BranchSync `json:"branches_ahead,omitempty"`
+	BranchesBehind []BranchSync `json:"branches_behind,omitempty"`
+	BranchesLocal  int          `json:"branches_local_only"`
+
 	Last      *Commit    `json:"last,omitempty"`
 	Progress  *Progress  `json:"progress,omitempty"`
 	FetchedAt *time.Time `json:"fetched_at,omitempty"`
@@ -234,6 +241,7 @@ func (g Git) overview(ctx context.Context, f Found, baseWant string) Overview {
 	if c, err := g.lastCommit(ctx, f.Dir); err == nil {
 		o.Last = &c
 	}
+	g.branchSummary(ctx, f.Dir, &o)
 	if name, ref := g.resolveBase(ctx, f.Dir, baseWant, st); ref != "" {
 		o.Base = name
 		if name != st.Branch {
@@ -292,4 +300,61 @@ func (g Git) leftRight(ctx context.Context, dir, left, right string) (int, int, 
 	l, _ := strconv.Atoi(f[0])
 	r, _ := strconv.Atoi(f[1])
 	return l, r, nil
+}
+
+// BranchSync is a local branch with commits to push or pull.
+type BranchSync struct {
+	Name   string `json:"name"`
+	Ahead  int    `json:"ahead"`
+	Behind int    `json:"behind"`
+}
+
+// maxSyncList bounds the branches named per list in the overview.
+const maxSyncList = 20
+
+// branchSummary counts the local branches and lists those ahead of or behind their
+// upstream, from refs only (one for-each-ref, no status, no network).
+func (g Git) branchSummary(ctx context.Context, dir string, o *Overview) {
+	out, err := g.read(ctx, dir, nil, []string{"for-each-ref",
+		"--format=%(refname:short)%00%(upstream)%00%(upstream:track,nobracket)", "refs/heads"})
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
+		f := strings.Split(line, "\x00")
+		if len(f) < 3 || f[0] == "" {
+			continue
+		}
+		o.Branches++
+		if f[1] == "" {
+			o.BranchesLocal++
+			continue
+		}
+		ahead, behind := parseTrack(f[2])
+		b := BranchSync{Name: f[0], Ahead: ahead, Behind: behind}
+		if ahead > 0 && len(o.BranchesAhead) < maxSyncList {
+			o.BranchesAhead = append(o.BranchesAhead, b)
+		}
+		if behind > 0 && len(o.BranchesBehind) < maxSyncList {
+			o.BranchesBehind = append(o.BranchesBehind, b)
+		}
+	}
+}
+
+// parseTrack reads "ahead 2, behind 3" / "ahead 2" / "behind 1" / "gone" / "".
+func parseTrack(s string) (ahead, behind int) {
+	for _, part := range strings.Split(s, ",") {
+		k, v, ok := strings.Cut(strings.TrimSpace(part), " ")
+		if !ok {
+			continue
+		}
+		n, _ := strconv.Atoi(v)
+		switch k {
+		case "ahead":
+			ahead = n
+		case "behind":
+			behind = n
+		}
+	}
+	return
 }

@@ -201,3 +201,87 @@ html[data-density="compact"] tbody td {
 .dd-filelog-cols {
     grid-template-columns: 64px minmax(0, 1fr) 140px 70px 72px;
 }
+
+/* syntax colours in diffs and the blame view (utils/syntax.ts), VS Code–like;
+   tuned per theme so they read on the add/remove backgrounds too */
+.dd-tk-keyword {
+    color: #a626a4;
+}
+.dd-tk-string {
+    color: #50a14f;
+}
+.dd-tk-number {
+    color: #b76b01;
+}
+.dd-tk-comment {
+    color: #8a8f98;
+    font-style: italic;
+}
+.dd-tk-function {
+    color: #4078f2;
+}
+.dd-tk-type {
+    color: #c18401;
+}
+.dd-tk-property {
+    color: #986801;
+}
+.dd-tk-tag {
+    color: #e45649;
+}
+.dd-tk-variable {
+    color: inherit;
+}
+.dd-tk-meta {
+    color: #0184bc;
+}
+.dd-tk-heading {
+    color: #e45649;
+    font-weight: 600;
+}
+.dd-tk-link {
+    color: #4078f2;
+    text-decoration: underline;
+}
+.dd-tk-invalid {
+    color: #e45649;
+}
+.dark .dd-tk-keyword {
+    color: #c586c0;
+}
+.dark .dd-tk-string {
+    color: #ce9178;
+}
+.dark .dd-tk-number {
+    color: #b5cea8;
+}
+.dark .dd-tk-comment {
+    color: #6a9955;
+}
+.dark .dd-tk-function {
+    color: #dcdcaa;
+}
+.dark .dd-tk-type {
+    color: #4ec9b0;
+}
+.dark .dd-tk-property {
+    color: #9cdcfe;
+}
+.dark .dd-tk-tag {
+    color: #569cd6;
+}
+.dark .dd-tk-variable {
+    color: #9cdcfe;
+}
+.dark .dd-tk-meta {
+    color: #569cd6;
+}
+.dark .dd-tk-heading {
+    color: #569cd6;
+}
+.dark .dd-tk-link {
+    color: #4fc1ff;
+}
+.dark .dd-tk-invalid {
+    color: #f44747;
+}

@@ -21,6 +21,9 @@ do not own.
   you click **Fetch**.
 - <kbd>Alt</kbd>+<kbd>K</kbd> lists repositories too (type `git` and a name).
 
+Under the current branch each row says how many local branches the repository has
+and how many of them have commits to push or to pull (hover for their names).
+
 ## Repository page
 
 Open a repository to see its header (branch, upstream, **vs base**) and five tabs:
@@ -94,7 +97,7 @@ as hollow dots, and chips for `HEAD`, local branches, remote branches (dashed) a
   <kbd>H</kbd> jumps to `HEAD`.
 
 Select a commit to see its message, author and committer, parents (click one to go
-there) and its files with `+`/`−`. Click a file for its diff.
+there) and its files with `+`/`−`. Click a file for its diff. Diffs and blame are coloured by language (JavaScript, TypeScript, Vue, PHP, HTML, CSS, JSON, Python, Go, Rust, Java, C/C++, SQL, Markdown, YAML, XML).
 
 **Compare** shows what one side has that the other does not: the commits, and the
 files changed since the two split (each with its diff). Type or pick any branch, tag

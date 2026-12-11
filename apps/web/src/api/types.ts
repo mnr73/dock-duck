@@ -447,6 +447,11 @@ export interface GitRepo {
     fetched_at?: string;
     /** the last "Fetch all" of this repository failed (git's reason) */
     fetch_error?: string;
+    /** local branches; those with commits to push / pull (≤20 each); with no upstream */
+    branches: number;
+    branches_ahead?: GitBranchSync[];
+    branches_behind?: GitBranchSync[];
+    branches_local_only: number;
     problem?: "not_owned" | "unreadable" | "timeout";
 }
 
@@ -697,4 +702,10 @@ export interface GitEnvironment {
     user: string;
     home: string;
     fetch_parallel: number;
+}
+
+export interface GitBranchSync {
+    name: string;
+    ahead: number;
+    behind: number;
 }

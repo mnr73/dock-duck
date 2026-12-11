@@ -524,3 +524,41 @@ func TestLogLeavesStashesOut(t *testing.T) {
 		}
 	}
 }
+
+func TestOverviewCountsBranchesAheadAndBehind(t *testing.T) {
+	g := testGit(t)
+	tmp := t.TempDir()
+	bare := filepath.Join(tmp, "o.git")
+	gitT(t, tmp, "init", "-q", "--bare", "-b", "main", bare)
+	dir := newRepo(t, filepath.Join(tmp, "r"))
+	gitT(t, dir, "remote", "add", "origin", bare)
+	gitT(t, dir, "push", "-q", "-u", "origin", "main")
+	for _, b := range []string{"feat", "old"} {
+		gitT(t, dir, "branch", b)
+		gitT(t, dir, "push", "-q", "-u", "origin", b)
+	}
+	gitT(t, dir, "branch", "local-only")
+	gitT(t, dir, "switch", "-q", "feat")
+	gitT(t, dir, "commit", "-q", "--allow-empty", "-m", "f1")
+	gitT(t, dir, "commit", "-q", "--allow-empty", "-m", "f2")
+	// old falls behind: the remote moves on
+	gitT(t, dir, "switch", "-q", "old")
+	gitT(t, dir, "commit", "-q", "--allow-empty", "-m", "o1")
+	gitT(t, dir, "push", "-q")
+	gitT(t, dir, "reset", "-q", "--hard", "HEAD~1")
+	gitT(t, dir, "switch", "-q", "main")
+
+	o := g.overview(ctx(t), Found{ID: "r", Dir: dir}, BaseDefault)
+	if o.Branches != 4 || o.BranchesLocal != 1 {
+		t.Fatalf("branches %d local-only %d", o.Branches, o.BranchesLocal)
+	}
+	if len(o.BranchesAhead) != 1 || o.BranchesAhead[0] != (BranchSync{Name: "feat", Ahead: 2}) {
+		t.Errorf("ahead: %+v", o.BranchesAhead)
+	}
+	if len(o.BranchesBehind) != 1 || o.BranchesBehind[0] != (BranchSync{Name: "old", Behind: 1}) {
+		t.Errorf("behind: %+v", o.BranchesBehind)
+	}
+	if a, b := parseTrack("ahead 3, behind 12"); a != 3 || b != 12 {
+		t.Errorf("parseTrack: %d %d", a, b)
+	}
+}

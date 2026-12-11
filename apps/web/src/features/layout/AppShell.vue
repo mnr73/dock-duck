@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import { onMounted, watch } from "vue";
 
-import { IconSidebarOpen } from "@/icons";
-
-import IconBtn from "@/components/ui/IconBtn.vue";
-
 import CommandPalette from "@/features/palette/CommandPalette.vue";
 import ShortcutsHelp from "@/features/palette/ShortcutsHelp.vue";
 
@@ -76,15 +72,6 @@ watch(
       <AppRail />
       <AppSidebar v-if="!ui.sidebarCollapsed" />
       <main class="relative flex min-w-0 flex-1 flex-col bg-app">
-        <IconBtn
-          v-if="ui.sidebarCollapsed"
-          label="Expand sidebar"
-          class="absolute top-2 left-2 z-10"
-          size="sm"
-          @click="ui.sidebarCollapsed = false"
-        >
-          <IconSidebarOpen class="size-4" />
-        </IconBtn>
         <DockerBanner />
         <div class="min-h-0 flex-1 overflow-auto"><RouterView /></div>
       </main>

@@ -38,6 +38,8 @@ function repo(p: Partial<GitRepo> & { name: string }): GitRepo {
         untracked: 0,
         conflicts: 0,
         stashes: 0,
+        branches: 1,
+        branches_local_only: 0,
         last: {
             hash: "a".repeat(40),
             short: "aaaaaaa",
