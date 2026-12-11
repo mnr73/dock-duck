@@ -224,7 +224,7 @@ func (h *dockerHandlers) gitCompare(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	c, err := h.Git.Git.Compare(r.Context(), f.Dir, q.Get("from"), q.Get("to"))
+	c, err := h.Git.Git.Compare(r.Context(), f.Dir, q.Get("from"), q.Get("to"), q.Get("mode") == "direct")
 	if err != nil {
 		gitFail(w, err)
 		return

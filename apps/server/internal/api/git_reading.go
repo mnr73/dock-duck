@@ -81,3 +81,17 @@ func (h *dockerHandlers) gitActivity(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	WriteJSON(w, http.StatusOK, res)
 }
+
+func (h *dockerHandlers) gitMergePreview(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.gitRepo(w, r)
+	if !ok {
+		return
+	}
+	res, err := h.Git.Git.PreviewMerge(r.Context(), f.Dir, r.URL.Query().Get("from"))
+	if err != nil {
+		readFail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, res)
+}

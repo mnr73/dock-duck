@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -263,4 +264,53 @@ func TestGitOpsAreOffByDefaultAndDeleteNeedsTheTypedName(t *testing.T) {
 			t.Errorf("a git session survived: %+v", i)
 		}
 	}
+}
+
+func TestGitTagsAPIAndMergePreview(t *testing.T) {
+	h, _, _, app := gitWriteEnv(t)
+	base := "/api/v1/git/" + config.RootID(app)
+	for _, p := range []string{"/tags", "/tags/delete", "/run/push-tag", "/run/delete-remote-tag"} {
+		if rec := post(h, base+p, `{}`); rec.Code != http.StatusForbidden {
+			t.Errorf("%s with changes off: %d", p, rec.Code)
+		}
+	}
+	// the preview only reads: it works with changes off
+	gitCmd(t, app, "branch", "side")
+	rec := get(h, base+"/merge-preview?from=side")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"up_to_date":true`) {
+		t.Errorf("preview: %d %s", rec.Code, rec.Body)
+	}
+	if rec := get(h, base+"/merge-preview?from=--output=x"); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad rev: %d", rec.Code)
+	}
+	if rec := get(h, base+"/compare?from=side&to=main&mode=direct"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"direct":true`) {
+		t.Errorf("compare direct: %d %s", rec.Code, rec.Body)
+	}
+	_ = put(h, `{"git_write_enabled":true}`)
+	if rec := post(h, base+"/tags", `{"name":"v1"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"v1"`) {
+		t.Errorf("create: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/tags", `{"name":"v1"}`); rec.Code != http.StatusConflict {
+		t.Errorf("exists: %d", rec.Code)
+	}
+	if rec := post(h, base+"/tags", `{"name":"-d"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad name: %d", rec.Code)
+	}
+	if rec := post(h, base+"/tags/delete", `{"name":"v1","confirm":"v"}`); rec.Code != http.StatusConflict {
+		t.Errorf("wrong typed name: %d", rec.Code)
+	}
+	if rec := post(h, base+"/tags/delete", `{"name":"v1","confirm":"v1"}`); rec.Code != http.StatusOK {
+		t.Errorf("delete: %d %s", rec.Code, rec.Body)
+	}
+	// no remote: pushing a tag is refused with a reason
+	gitCmd(t, app, "tag", "v2")
+	if rec := post(h, base+"/run/push-tag", `{"tag":"v2"}`); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("push tag without remote: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func get(h http.Handler, path string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, localReq("GET", path, nil))
+	return rec
 }

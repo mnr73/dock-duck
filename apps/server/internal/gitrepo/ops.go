@@ -266,6 +266,85 @@ func (s *Service) Abort(ctx context.Context, f Found) error {
 	return err
 }
 
+// pickRemote is the remote a push goes to: the one named (it must exist), else
+// origin, else the only remote.
+func (s *Service) pickRemote(ctx context.Context, f Found, want string) (string, error) {
+	rs, err := s.remotes(ctx, f)
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case want != "" && !slices.Contains(rs, want):
+		return "", ErrBadName
+	case want != "":
+		return want, nil
+	case slices.Contains(rs, "origin"):
+		return "origin", nil
+	case len(rs) == 1:
+		return rs[0], nil
+	}
+	return "", ErrNoRemote
+}
+
+// validTag checks a tag name the way git does (and refuses anything that could be
+// read as an option or a revision expression).
+func (g Git) validTag(ctx context.Context, dir, name string) bool {
+	if !validRev(name) || strings.HasPrefix(name, "refs/") || name == "HEAD" || len(name) > 200 {
+		return false
+	}
+	_, err := g.read(ctx, dir, nil, []string{"check-ref-format", "refs/tags/" + name})
+	return err == nil
+}
+
+// ErrTagExists: a tag with this name is already there.
+var ErrTagExists = errors.New("a tag with this name already exists")
+
+// CreateTag makes a tag at a commit (whole hash, or "" = HEAD). With a message the
+// tag is annotated (what --follow-tags pushes), otherwise lightweight.
+func (s *Service) CreateTag(ctx context.Context, f Found, name, at, message string) error {
+	if !owned(f.Dir) {
+		return ErrNotOwned
+	}
+	if !s.Git.validTag(ctx, f.Dir, name) {
+		return ErrBadName
+	}
+	if at == "" {
+		at = "HEAD"
+	} else if !fullHash(at) || !s.Git.isCommit(ctx, f.Dir, at) {
+		return ErrBadName
+	}
+	if s.Git.refExists(ctx, f.Dir, "refs/tags/"+name) {
+		return ErrTagExists
+	}
+	message = strings.TrimSpace(message)
+	if len(message) > maxMessage || strings.ContainsRune(message, 0) {
+		return ErrBadName
+	}
+	args := []string{"tag"}
+	if message != "" {
+		// an annotated tag records a tagger, like a commit records a committer
+		if id := s.Git.Identity(ctx, f.Dir); id.Name == "" || id.Email == "" {
+			return ErrNoIdentity
+		}
+		// the message as its own argument; git reads it, never a shell
+		args = append(args, "-a", "-m", message)
+	}
+	_, err := s.Git.write(ctx, f.Dir, s.userPath(ctx), nil, append(args, "--end-of-options", name, at)...)
+	return err
+}
+
+// DeleteTag removes a local tag. The caller sends the name typed back.
+func (s *Service) DeleteTag(ctx context.Context, f Found, name string) error {
+	if !owned(f.Dir) {
+		return ErrNotOwned
+	}
+	if !s.Git.validTag(ctx, f.Dir, name) || !s.Git.refExists(ctx, f.Dir, "refs/tags/"+name) {
+		return ErrBadName
+	}
+	_, err := s.Git.write(ctx, f.Dir, s.userPath(ctx), nil, "tag", "-d", "--end-of-options", name)
+	return err
+}
+
 // fullHash: a commit named by its whole hash (sha1 or sha256), the way the history
 // panel sends it, so a ref name can never be taken for something else.
 func fullHash(s string) bool {
@@ -328,6 +407,9 @@ const (
 	// in a terminal like a merge (hooks and passphrase prompts included)
 	OpCherryPick Op = "cherry-pick"
 	OpRevert     Op = "revert"
+	// OpPushTag pushes one tag; OpDeleteRemoteTag removes one from the remote.
+	OpPushTag         Op = "push-tag"
+	OpDeleteRemoteTag Op = "delete-remote-tag"
 )
 
 // OpOptions are the choices of a long command.
@@ -340,6 +422,15 @@ type OpOptions struct {
 	Rev string `json:"rev"`
 	// Remote: for fetch ("" = all remotes) and a first push ("" = the only remote or origin).
 	Remote string `json:"remote"`
+	// FollowTags: push also sends the annotated tags of the commits it pushes.
+	FollowTags bool `json:"follow_tags"`
+	// Tag: push-tag pushes this one tag (to Remote, or origin / the only remote).
+	Tag string `json:"tag"`
+	// Mode of a merge: "" (git's default: fast-forward when it can), "ff-only",
+	// "no-ff" (always a merge commit) or "squash" (the changes staged, no commit).
+	Mode string `json:"mode"`
+	// Message of a merge commit ("" = git's own "Merge branch …").
+	Message string `json:"message"`
 }
 
 // networkFlags: no ext:: or fd:: transports, whatever the repository's config says.
@@ -421,26 +512,36 @@ func (s *Service) OpSpec(ctx context.Context, f Found, op Op, o OpOptions) (Comm
 			args = append(args, "--force-with-lease")
 			display += " --force-with-lease"
 		}
+		if o.FollowTags {
+			args = append(args, "--follow-tags")
+			display += " --follow-tags"
+		}
 		if ov.Upstream == "" || ov.UpstreamGone {
-			rs, err := s.remotes(ctx, f)
+			remote, err := s.pickRemote(ctx, f, o.Remote)
 			if err != nil {
 				return CommitCommand{}, err
-			}
-			remote := o.Remote
-			switch {
-			case remote != "" && !slices.Contains(rs, remote):
-				return CommitCommand{}, ErrBadName
-			case remote == "" && slices.Contains(rs, "origin"):
-				remote = "origin"
-			case remote == "" && len(rs) == 1:
-				remote = rs[0]
-			case remote == "":
-				return CommitCommand{}, ErrNoRemote
 			}
 			args = append(args, "--set-upstream", "--end-of-options", remote, ov.Branch)
 			display += " -u " + remote + " " + ov.Branch
 		}
 		return cmd(display, true, args...), nil
+	case OpPushTag, OpDeleteRemoteTag:
+		if !s.Git.validTag(ctx, f.Dir, o.Tag) {
+			return CommitCommand{}, ErrBadName
+		}
+		if op == OpPushTag && !s.Git.refExists(ctx, f.Dir, "refs/tags/"+o.Tag) {
+			return CommitCommand{}, ErrBadName
+		}
+		remote, err := s.pickRemote(ctx, f, o.Remote)
+		if err != nil {
+			return CommitCommand{}, err
+		}
+		if op == OpDeleteRemoteTag {
+			return cmd("git push "+remote+" --delete "+o.Tag, true,
+				"push", "--end-of-options", remote, ":refs/tags/"+o.Tag), nil
+		}
+		return cmd("git push "+remote+" "+o.Tag, true,
+			"push", "--end-of-options", remote, "refs/tags/"+o.Tag+":refs/tags/"+o.Tag), nil
 	case OpCherryPick, OpRevert:
 		if !fullHash(o.Rev) || !s.Git.isCommit(ctx, f.Dir, o.Rev) {
 			return CommitCommand{}, ErrBadName
@@ -475,7 +576,24 @@ func (s *Service) OpSpec(ctx context.Context, f Found, op Op, o OpOptions) (Comm
 			return CommitCommand{}, ErrDirty
 		}
 		if op == OpMerge {
-			return cmd("git merge "+o.Rev, false, "merge", "--no-edit", "--end-of-options", o.Rev), nil
+			args := []string{"merge", "--no-edit"}
+			display := "git merge"
+			switch o.Mode {
+			case "":
+			case "ff-only", "no-ff", "squash":
+				args = append(args, "--"+o.Mode)
+				display += " --" + o.Mode
+			default:
+				return CommitCommand{}, ErrBadName
+			}
+			if m := strings.TrimSpace(o.Message); m != "" {
+				if o.Mode == "squash" || o.Mode == "ff-only" || len(m) > maxMessage || strings.ContainsRune(m, 0) {
+					return CommitCommand{}, ErrBadName
+				}
+				// -m with the text as its own argument: argv, never a shell
+				args = append(args, "-m", m)
+			}
+			return cmd(display+" "+o.Rev, false, append(args, "--end-of-options", o.Rev)...), nil
 		}
 		return cmd("git rebase "+o.Rev, false, "rebase", "--end-of-options", o.Rev), nil
 	case OpContinue:

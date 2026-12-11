@@ -586,9 +586,27 @@ export interface GitComparison {
     ahead: number;
     behind: number;
     commits: GitCommit[];
+    /** the commits only in `from` (the other side), newest first */
+    behind_commits: GitCommit[];
     files: GitFileStat[];
     merge_base: string;
+    /** files are from → to as they are, not since the merge base */
+    direct: boolean;
 }
+
+/** what merging `from` into HEAD would do; nothing is changed to find out */
+export interface GitMergePreview {
+    into: string;
+    from: string;
+    commits: number;
+    up_to_date: boolean;
+    fast_forward: boolean;
+    conflicts: string[];
+    /** the conflict check ran (git 2.38+) */
+    checked: boolean;
+}
+
+export type GitMergeMode = "" | "ff-only" | "no-ff" | "squash";
 
 export interface GitSearchResult {
     hashes: string[];
@@ -604,13 +622,19 @@ export type GitOp =
     | "continue"
     | "shell"
     | "cherry-pick"
-    | "revert";
+    | "revert"
+    | "push-tag"
+    | "delete-remote-tag";
 
 export interface GitOpOptions {
     rebase?: boolean;
     force?: boolean;
     rev?: string;
     remote?: string;
+    follow_tags?: boolean;
+    tag?: string;
+    mode?: GitMergeMode;
+    message?: string;
 }
 
 export interface GitFetchResult {

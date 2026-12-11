@@ -18,7 +18,7 @@ func opsFail(w http.ResponseWriter, err error) {
 		WriteError(w, http.StatusConflict, "dirty", "you have uncommitted changes: stash them, take them along, or commit first")
 	case errors.Is(err, gitrepo.ErrNotMerged):
 		WriteError(w, http.StatusConflict, "not_merged", err.Error())
-	case errors.Is(err, gitrepo.ErrBranchExists):
+	case errors.Is(err, gitrepo.ErrBranchExists), errors.Is(err, gitrepo.ErrTagExists):
 		WriteError(w, http.StatusConflict, "exists", err.Error())
 	case errors.Is(err, gitrepo.ErrNoUpstream), errors.Is(err, gitrepo.ErrNoRemote),
 		errors.Is(err, gitrepo.ErrDetached), errors.Is(err, gitrepo.ErrNothingInProgress):
@@ -187,6 +187,49 @@ func (h *dockerHandlers) gitReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.Git.Reset(r.Context(), f, b.Sha, b.Mode, b.Confirm); err != nil {
+		opsFail(w, err)
+		return
+	}
+	h.afterOp(w, r)
+}
+
+func (h *dockerHandlers) gitTagCreate(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.gitRepo(w, r)
+	if !ok {
+		return
+	}
+	var b struct {
+		Name    string `json:"name"`
+		At      string `json:"at"`
+		Message string `json:"message"`
+	}
+	if !decode(w, r, &b) {
+		return
+	}
+	if err := h.Git.CreateTag(r.Context(), f, b.Name, b.At, b.Message); err != nil {
+		opsFail(w, err)
+		return
+	}
+	h.afterOp(w, r)
+}
+
+func (h *dockerHandlers) gitTagDelete(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.gitRepo(w, r)
+	if !ok {
+		return
+	}
+	var b struct {
+		Name    string `json:"name"`
+		Confirm string `json:"confirm"`
+	}
+	if !decode(w, r, &b) {
+		return
+	}
+	if b.Confirm != b.Name {
+		WriteError(w, http.StatusConflict, "confirm", "type the tag name to delete it")
+		return
+	}
+	if err := h.Git.DeleteTag(r.Context(), f, b.Name); err != nil {
 		opsFail(w, err)
 		return
 	}

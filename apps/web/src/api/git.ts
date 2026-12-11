@@ -12,6 +12,7 @@ import type {
     GitFileList,
     GitIdentity,
     GitLogPage,
+    GitMergePreview,
     GitOp,
     GitOpOptions,
     GitOverview,
@@ -62,9 +63,13 @@ export const gitApi = {
         api.get<GitCommitDetail>(
             `${repo(id)}/commits/${encodeURIComponent(sha)}`,
         ),
-    compare: (id: string, from: string, to: string) =>
+    compare: (id: string, from: string, to: string, direct = false) =>
         api.get<GitComparison>(
-            `${repo(id)}/compare?${new URLSearchParams({ from, to })}`,
+            `${repo(id)}/compare?${new URLSearchParams({ from, to, ...(direct ? { mode: "direct" } : {}) })}`,
+        ),
+    mergePreview: (id: string, from: string) =>
+        api.get<GitMergePreview>(
+            `${repo(id)}/merge-preview?${new URLSearchParams({ from })}`,
         ),
     env: () => api.get<GitEnvironment>("/git-env"),
     identity: (id: string) => api.get<GitIdentity>(`${repo(id)}/identity`),
@@ -129,6 +134,10 @@ export const gitApi = {
             amend,
             ...size,
         }),
+    createTag: (id: string, name: string, at = "", message = "") =>
+        api.post<GitRepoDetail>(`${repo(id)}/tags`, { name, at, message }),
+    deleteTag: (id: string, name: string, confirm: string) =>
+        api.post<GitRepoDetail>(`${repo(id)}/tags/delete`, { name, confirm }),
     // everyday commands; quick ones answer the fresh repository detail
     checkout: (
         id: string,

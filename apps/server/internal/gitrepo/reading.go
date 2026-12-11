@@ -419,3 +419,60 @@ func (g Git) Activity(ctx context.Context, dir, rev string, weeks int, now time.
 	})
 	return a, nil
 }
+
+// ---- merge preview ----
+
+// MergePreview tells, before a merge, what it would do: nothing (already merged),
+// a fast-forward, or a merge commit, and which files would conflict. Read only:
+// `git merge-tree --write-tree` works in the object store and changes no ref, index
+// or file (git 2.38+; older git answers Conflicts unknown).
+type MergePreview struct {
+	Into string `json:"into"`
+	From string `json:"from"`
+	// Commits: how many commits of From are not in Into yet.
+	Commits int `json:"commits"`
+	// UpToDate: everything of From is in Into already.
+	UpToDate bool `json:"up_to_date"`
+	// FastForward: Into has nothing of its own, so it can just move to From.
+	FastForward bool `json:"fast_forward"`
+	// Conflicts: files a real merge would stop on (empty = clean).
+	Conflicts []string `json:"conflicts"`
+	// Checked: the conflict check ran (false on git older than 2.38).
+	Checked bool `json:"checked"`
+}
+
+// PreviewMerge previews merging from into the current HEAD.
+func (g Git) PreviewMerge(ctx context.Context, dir, from string) (MergePreview, error) {
+	if !validRev(from) {
+		return MergePreview{}, ErrBadName
+	}
+	p := MergePreview{Into: "HEAD", From: from, Conflicts: []string{}}
+	behind, ahead, err := g.leftRight(ctx, dir, "HEAD", from)
+	if err != nil {
+		return p, err
+	}
+	p.Commits = ahead
+	p.UpToDate = ahead == 0
+	p.FastForward = ahead > 0 && behind == 0
+	if p.UpToDate || p.FastForward {
+		p.Checked = true
+		return p, nil
+	}
+	out, err := g.read(ctx, dir, nil, []string{"merge-tree", "--write-tree", "--name-only", "--no-messages",
+		"--end-of-options", "HEAD", from}, 1)
+	if err != nil {
+		var ge *Error
+		if errors.As(err, &ge) && (strings.Contains(ge.Stderr, "usage") || strings.Contains(ge.Stderr, "unknown option")) {
+			return p, nil // git < 2.38
+		}
+		return p, err
+	}
+	p.Checked = true
+	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
+	for _, l := range lines[1:] { // first line: the tree
+		if l != "" {
+			p.Conflicts = append(p.Conflicts, l)
+		}
+	}
+	return p, nil
+}

@@ -205,3 +205,41 @@ Cloning or creating repositories, a three-way editor for conflicts (fix the file
 your editor, then mark them resolved), interactive rebase, submodule and LFS
 management, pull requests (GitHub, Gitea…), and setting up commit signing. Use a
 terminal (*Terminal here*) for those.
+
+## Tags
+
+The **Tags** tab lists the tags of the repository. **New tag** tags `HEAD`: annotated
+(with a message, who and when) or lightweight; to tag another commit use **Create tag
+here…** in its menu in History. Each tag's menu pushes that one tag, compares it with
+the current branch, or deletes it here (type its name) or on the remote.
+**Push with tags** (also in the Push button's menu) is `git push --follow-tags`: the
+branch plus the annotated tags of the commits it pushes; lightweight tags are pushed
+one by one.
+
+## Merge
+
+**Merge into …** (a branch's menu in Branches, or a commit's menu in History) opens a
+dialog that first says what the merge would do — nothing (already merged), a
+fast-forward, or a merge commit — and which files would conflict, worked out without
+touching your files. Then pick how:
+
+| Mode | git | What happens |
+|---|---|---|
+| Default | `git merge` | fast-forward when possible, otherwise a merge commit |
+| Always a merge commit | `--no-ff` | a merge commit even when a fast-forward is possible |
+| Fast-forward only | `--ff-only` | refuses when the branches have diverged |
+| Squash | `--squash` | all the changes staged, no commit: you write it in Changes |
+
+A merge commit can get its own message. The merge runs as a live session; on a
+conflict, resolve the files in Changes and press **Continue** (or **Abort**).
+
+## Compare
+
+**Compare** in History (or **Compare with …** in a branch's or tag's menu, or a
+commit's **Compare with HEAD**) compares any two revisions: branches, tags, commits or
+`HEAD`. Type or pick the **Base** and the **Target**; ⇄ swaps them.
+
+- **Commits** lists what only the target has and what only the base has.
+- **Files** has two modes: **Since split** (three dots, like a pull request: what the
+  target changed since it left the base) and **Direct** (two dots: the two trees as
+  they are, changes on both sides). Click a file for its diff.

@@ -489,3 +489,217 @@ func TestCherryPickRevertAndReset(t *testing.T) {
 		t.Errorf("unknown mode: %v", err)
 	}
 }
+
+func TestTagsCreatePushDeleteAndFollowTags(t *testing.T) {
+	svc, f, dir, bare := withRemote(t)
+	c := ctx(t)
+	head := strings.TrimSpace(gitT(t, dir, "rev-parse", "HEAD"))
+	for _, bad := range []string{"", "-f", "--delete", "a..b", "v1 x", "refs/tags/x", "HEAD", "a~1"} {
+		if err := svc.CreateTag(c, f, bad, "", ""); !errors.Is(err, ErrBadName) {
+			t.Errorf("tag %q: %v", bad, err)
+		}
+	}
+	if err := svc.CreateTag(c, f, "v1", "main", ""); !errors.Is(err, ErrBadName) {
+		t.Errorf("a ref name as the commit must be refused: %v", err)
+	}
+	if err := svc.CreateTag(c, f, "v1.0.0", "", "First release"); !errors.Is(err, ErrNoIdentity) {
+		t.Fatalf("annotated without identity: %v", err)
+	}
+	gitT(t, dir, "config", "user.name", "T")
+	gitT(t, dir, "config", "user.email", "t@example.com")
+	if err := svc.CreateTag(c, f, "v1.0.0", "", "First release"); err != nil {
+		t.Fatal(err)
+	}
+	if typ := strings.TrimSpace(gitT(t, dir, "cat-file", "-t", "v1.0.0")); typ != "tag" {
+		t.Errorf("with a message the tag must be annotated: %s", typ)
+	}
+	if err := svc.CreateTag(c, f, "light", head, ""); err != nil {
+		t.Fatal(err)
+	}
+	if typ := strings.TrimSpace(gitT(t, dir, "cat-file", "-t", "light")); typ != "commit" {
+		t.Errorf("without a message the tag is lightweight: %s", typ)
+	}
+	if err := svc.CreateTag(c, f, "light", "", ""); !errors.Is(err, ErrTagExists) {
+		t.Errorf("existing: %v", err)
+	}
+
+	// push one tag
+	cmd, err := svc.OpSpec(c, f, OpPushTag, OpOptions{Tag: "light"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(t, cmd); err != nil {
+		t.Fatalf("push tag: %v %s", err, out)
+	}
+	if !strings.Contains(gitT(t, bare, "tag"), "light") || strings.Contains(gitT(t, bare, "tag"), "v1.0.0") {
+		t.Fatalf("remote tags after push-tag: %s", gitT(t, bare, "tag"))
+	}
+	if _, err := svc.OpSpec(c, f, OpPushTag, OpOptions{Tag: "nope"}); !errors.Is(err, ErrBadName) {
+		t.Errorf("unknown tag: %v", err)
+	}
+	if _, err := svc.OpSpec(c, f, OpPushTag, OpOptions{Tag: "light", Remote: "--upload-pack=x"}); !errors.Is(err, ErrBadName) {
+		t.Errorf("bad remote: %v", err)
+	}
+	// push --follow-tags sends the annotated tag of a pushed commit
+	gitT(t, dir, "commit", "-q", "--allow-empty", "-m", "next")
+	if err := svc.CreateTag(c, f, "v1.1.0", "", "Next"); err != nil {
+		t.Fatal(err)
+	}
+	cmd, err = svc.OpSpec(c, f, OpPush, OpOptions{FollowTags: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(cmd.Argv, " "), "--follow-tags") {
+		t.Fatalf("argv: %v", cmd.Argv)
+	}
+	if out, err := run(t, cmd); err != nil {
+		t.Fatalf("push --follow-tags: %v %s", err, out)
+	}
+	if tags := gitT(t, bare, "tag"); !strings.Contains(tags, "v1.1.0") || !strings.Contains(tags, "v1.0.0") {
+		t.Fatalf("follow-tags did not send the annotated tags: %s", tags)
+	}
+	// delete on the remote, then locally
+	cmd, err = svc.OpSpec(c, f, OpDeleteRemoteTag, OpOptions{Tag: "light"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(t, cmd); err != nil {
+		t.Fatalf("delete remote tag: %v %s", err, out)
+	}
+	if strings.Contains(gitT(t, bare, "tag"), "light") {
+		t.Fatal("remote tag still there")
+	}
+	if err := svc.DeleteTag(c, f, "light"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(gitT(t, dir, "tag"), "light") {
+		t.Fatal("local tag still there")
+	}
+}
+
+func TestMergeModesAndPreview(t *testing.T) {
+	svc, f, dir, _ := withRemote(t)
+	c := ctx(t)
+	g := svc.Git
+	gitT(t, dir, "switch", "-q", "-c", "side")
+	write(t, filepath.Join(dir, "s.txt"), "s\n")
+	gitT(t, dir, "add", ".")
+	gitT(t, dir, "commit", "-q", "-m", "side work")
+	gitT(t, dir, "switch", "-q", "main")
+
+	p, err := g.PreviewMerge(c, dir, "side")
+	if err != nil || !p.FastForward || p.Commits != 1 || len(p.Conflicts) != 0 {
+		t.Fatalf("ff preview: %+v %v", p, err)
+	}
+	// --no-ff makes a merge commit with the message given
+	cmd, err := svc.OpSpec(c, f, OpMerge, OpOptions{Rev: "side", Mode: "no-ff", Message: "Merge side (reviewed)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(t, cmd); err != nil {
+		t.Fatalf("merge --no-ff: %v %s", err, out)
+	}
+	if parents := strings.Fields(gitT(t, dir, "log", "-1", "--format=%P")); len(parents) != 2 {
+		t.Fatalf("--no-ff must make a merge commit: %v", parents)
+	}
+	if subj := strings.TrimSpace(gitT(t, dir, "log", "-1", "--format=%s")); subj != "Merge side (reviewed)" {
+		t.Errorf("message: %q", subj)
+	}
+	if p, _ := g.PreviewMerge(c, dir, "side"); !p.UpToDate {
+		t.Errorf("after merge: %+v", p)
+	}
+
+	// diverged: ff-only refuses, preview names the conflict, squash stages only
+	gitT(t, dir, "switch", "-q", "side")
+	write(t, filepath.Join(dir, "a.txt"), "side version\n")
+	gitT(t, dir, "commit", "-q", "-am", "side edits a")
+	gitT(t, dir, "switch", "-q", "main")
+	write(t, filepath.Join(dir, "a.txt"), "main version\n")
+	gitT(t, dir, "commit", "-q", "-am", "main edits a")
+	p, err = g.PreviewMerge(c, dir, "side")
+	if err != nil || p.FastForward || p.UpToDate {
+		t.Fatalf("diverged preview: %+v %v", p, err)
+	}
+	if p.Checked && strings.Join(p.Conflicts, ",") != "a.txt" {
+		t.Errorf("conflicts: %+v", p.Conflicts)
+	}
+	headBefore := strings.TrimSpace(gitT(t, dir, "rev-parse", "HEAD"))
+	if st := gitT(t, dir, "status", "--porcelain"); st != "" {
+		t.Fatalf("preview touched the work tree: %q", st)
+	}
+	cmd, _ = svc.OpSpec(c, f, OpMerge, OpOptions{Rev: "side", Mode: "ff-only"})
+	if _, err := run(t, cmd); err == nil {
+		t.Fatal("ff-only must refuse a diverged merge")
+	}
+	if h := strings.TrimSpace(gitT(t, dir, "rev-parse", "HEAD")); h != headBefore {
+		t.Fatal("a refused ff-only moved HEAD")
+	}
+	// bad modes and messages
+	for _, o := range []OpOptions{{Rev: "side", Mode: "octopus"}, {Rev: "side", Mode: "--no-verify"},
+		{Rev: "side", Mode: "squash", Message: "x"}, {Rev: "side", Mode: "ff-only", Message: "x"}} {
+		if _, err := svc.OpSpec(c, f, OpMerge, o); !errors.Is(err, ErrBadName) {
+			t.Errorf("%+v: %v", o, err)
+		}
+	}
+	// squash with no conflict: a clean branch
+	gitT(t, dir, "switch", "-q", "-c", "clean", "main")
+	gitT(t, dir, "switch", "-q", "-c", "sq", "main")
+	write(t, filepath.Join(dir, "q.txt"), "q\n")
+	gitT(t, dir, "add", ".")
+	gitT(t, dir, "commit", "-q", "-m", "sq work")
+	gitT(t, dir, "switch", "-q", "clean")
+	before := strings.TrimSpace(gitT(t, dir, "rev-parse", "HEAD"))
+	cmd, _ = svc.OpSpec(c, f, OpMerge, OpOptions{Rev: "sq", Mode: "squash"})
+	if out, err := run(t, cmd); err != nil {
+		t.Fatalf("squash: %v %s", err, out)
+	}
+	if h := strings.TrimSpace(gitT(t, dir, "rev-parse", "HEAD")); h != before {
+		t.Error("--squash must not commit")
+	}
+	if st := gitT(t, dir, "diff", "--cached", "--name-only"); strings.TrimSpace(st) != "q.txt" {
+		t.Errorf("squash staged: %q", st)
+	}
+}
+
+func TestCompareDirectAndBothSides(t *testing.T) {
+	svc, _, dir, _ := withRemote(t)
+	c := ctx(t)
+	g := svc.Git
+	gitT(t, dir, "switch", "-q", "-c", "side")
+	write(t, filepath.Join(dir, "s.txt"), "s\n")
+	gitT(t, dir, "add", ".")
+	gitT(t, dir, "commit", "-q", "-m", "side work")
+	gitT(t, dir, "switch", "-q", "main")
+	write(t, filepath.Join(dir, "m.txt"), "m\n")
+	gitT(t, dir, "add", ".")
+	gitT(t, dir, "commit", "-q", "-m", "main work")
+	cmp, err := g.Compare(c, dir, "main", "side", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cmp.Commits) != 1 || cmp.Commits[0].Subject != "side work" || len(cmp.BehindCommits) != 1 || cmp.BehindCommits[0].Subject != "main work" {
+		t.Fatalf("both sides: %+v", cmp)
+	}
+	names := func(fs []FileStat) string {
+		var s []string
+		for _, f := range fs {
+			s = append(s, f.Status+" "+f.Path)
+		}
+		return strings.Join(s, ",")
+	}
+	if got := names(cmp.Files); got != "A s.txt" {
+		t.Errorf("since merge base: %s", got)
+	}
+	d, err := g.Compare(c, dir, "main", "side", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(d.Files); got != "D m.txt,A s.txt" || !d.Direct {
+		t.Errorf("direct: %s", got)
+	}
+	// a commit against a branch
+	first := strings.TrimSpace(gitT(t, dir, "rev-list", "--max-parents=0", "HEAD"))
+	if x, err := g.Compare(c, dir, first, "side", true); err != nil || len(x.Commits) != 1 {
+		t.Errorf("commit vs branch: %+v %v", x, err)
+	}
+}

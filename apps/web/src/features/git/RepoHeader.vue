@@ -155,6 +155,11 @@ const writes = computed<Act[]>(() => {
       run: () => void ops.start(r.value.id, "push"),
       more: [
         {
+          label: "Push with tags (--follow-tags)",
+          onSelect: () =>
+            void ops.start(r.value.id, "push", { follow_tags: true }),
+        },
+        {
           label: "Force push (with lease)…",
           danger: true,
           onSelect: () => {

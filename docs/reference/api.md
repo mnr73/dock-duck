@@ -47,7 +47,8 @@ Reads are always allowed. Every write answers `403 git_read_only` until `PUT /ap
 | `GET /git/{repo}/log?skip=&limit=&rev=&remotes=0` | a page of history (topological, stashes left out) with parents and refs |
 | `GET /git/{repo}/search?q=&rev=&remotes=0` | `{hashes, truncated}`: commits whose message or author contains `q` (literal, case-insensitive) or whose hash starts with it, in graph order |
 | `GET /git/{repo}/commits/{sha}` | one commit with body, committer and changed files |
-| `GET /git/{repo}/compare?from=&to=` | commits in `to` not in `from`, files changed since the merge base |
+| `GET /git/{repo}/compare?from=&to=&mode=` | commits only in `to` and only in `from`; files since the merge base, or with `mode=direct` the two as they are |
+| `GET /git/{repo}/merge-preview?from=` | what merging into HEAD would do: up to date, fast-forward or merge commit, and the files that would conflict (nothing is changed to find out) |
 | `GET /git/{repo}/identity` | `user.name` / `user.email` git commits with |
 | `GET /git/{repo}/files?rev=` | `{rev, files[]}`: every file of the revision (default `HEAD`), from the object store |
 | `GET /git/{repo}/file-log?path=&rev=&skip=&limit=` | `{commits[{…commit, path, old_path?, added, removed}], more}`: the commits that touched a file, following renames |
@@ -64,8 +65,10 @@ Reads are always allowed. Every write answers `403 git_read_only` until `PUT /ap
 | `POST /git/{repo}/stash` | `{message, untracked}` |
 | `POST /git/{repo}/stash/action` | `{action: apply\|pop\|drop, index, hash, confirm}` (`confirm: true` for drop); 409 `stale` if `stash@{index}` is no longer `hash` |
 | `POST /git/{repo}/reset` | `{sha, mode: soft\|mixed\|hard, confirm}`; `sha` is a whole hash; `hard` needs `confirm` = its first 7 characters (409 `confirm`) |
+| `POST /git/{repo}/tags` | `{name, at?, message?}`: a tag at a commit or HEAD (annotated with a message) |
+| `POST /git/{repo}/tags/delete` | `{name, confirm}`: deletes a local tag, the name typed back |
 | `POST /git/{repo}/abort` | ends the merge / rebase / cherry-pick / revert in progress |
-| `POST /git/{repo}/run/{op}` | `op` = `fetch`, `pull`, `push`, `merge`, `rebase`, `continue`, `cherry-pick`, `revert`, `shell`; body `{rebase?, force?, rev?, remote?, cols?, rows?}`; 201 with a session; 409 `already_running`, `dirty`; 422 `cannot_run` (no upstream, no remote, detached, nothing in progress) |
+| `POST /git/{repo}/run/{op}` | `op` = `fetch`, `pull`, `push`, `push-tag`, `delete-remote-tag`, `merge`, `rebase`, `continue`, `cherry-pick`, `revert`, `shell`; body `{rebase?, force?, follow_tags?, rev?, remote?, tag?, mode?, message?, cols?, rows?}` (merge `mode`: `ff-only`, `no-ff`, `squash`); 201 with a session; 409 `already_running`, `dirty`; 422 `cannot_run` (no upstream, no remote, detached, nothing in progress) |
 | `POST /git-fetch-all` | `{results: [{id, ok, error?}]}`; fetches every repository without a terminal; failures show as `fetch_error` in `GET /git` |
 | `GET /git/{repo}/sessions` | that repository's git sessions (commit, commands, terminals) |
 

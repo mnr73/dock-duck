@@ -15,6 +15,7 @@ import HistoryPanel from "@/features/git/HistoryPanel.vue";
 import OpsPanel from "@/features/git/OpsPanel.vue";
 import RepoHeader from "@/features/git/RepoHeader.vue";
 import StashesPanel from "@/features/git/StashesPanel.vue";
+import TagsPanel from "@/features/git/TagsPanel.vue";
 
 import { errorMessage } from "@/api/client";
 import { gitApi } from "@/api/git";
@@ -80,6 +81,7 @@ type Tab =
   | "files"
   | "activity"
   | "branches"
+  | "tags"
   | "stashes"
   | "remotes";
 const TABS: Tab[] = [
@@ -88,6 +90,7 @@ const TABS: Tab[] = [
   "files",
   "activity",
   "branches",
+  "tags",
   "stashes",
   "remotes",
 ];
@@ -122,6 +125,7 @@ const tabs = computed(() => [
     label: "Branches",
     n: d.value?.branches.filter((b) => !b.remote).length ?? 0,
   },
+  { id: "tags" as const, label: "Tags", n: d.value?.tags.length ?? 0 },
   { id: "stashes" as const, label: "Stashes", n: d.value?.stashes.length ?? 0 },
   { id: "remotes" as const, label: "Remotes", n: d.value?.remotes.length ?? 0 },
 ]);
@@ -154,6 +158,10 @@ function openFile(file: string, rev = "", line = 0) {
 }
 function openCommit(hash: string) {
   void router.push({ query: { tab: "history", commit: hash } });
+}
+/** History with the compare bar open: from → to (to defaults to HEAD) */
+function openCompare(from: string, to = "HEAD") {
+  void router.push({ query: { tab: "history", cmp: from, to } });
 }
 
 function applyDetail(x: GitRepoDetail) {
@@ -251,8 +259,11 @@ function applyDetail(x: GitRepoDetail) {
           v-else-if="tab === 'history'"
           :repo="d.repo"
           :branches="d.branches"
+          :tags="d.tags"
           :write-enabled="d.write_enabled"
           :focus="q('commit')"
+          :cmp-from="q('cmp')"
+          :cmp-to="q('to')"
           @updated="applyDetail"
           @blame="(path, rev, line) => openFile(path, rev, line)"
         />
@@ -281,6 +292,18 @@ function applyDetail(x: GitRepoDetail) {
           :write-enabled="d.write_enabled"
           :dirty="dirty"
           @updated="applyDetail"
+          @compare="openCompare"
+        />
+
+        <TagsPanel
+          v-else-if="tab === 'tags'"
+          :repo="d.repo"
+          :tags="d.tags"
+          :remotes="d.remotes"
+          :write-enabled="d.write_enabled"
+          @updated="applyDetail"
+          @commit="openCommit"
+          @compare="openCompare"
         />
 
         <StashesPanel

@@ -28,6 +28,7 @@ import type {
   GitRef,
   GitRepo,
   GitRepoDetail,
+  GitTag,
 } from "@/api/types";
 import { avatarHue, initials, refChips, shortAgo } from "@/utils/git";
 import {
@@ -44,9 +45,13 @@ import ComparePanel from "./ComparePanel.vue";
 const props = defineProps<{
   repo: GitRepo;
   branches: GitBranch[];
+  tags?: GitTag[];
   writeEnabled?: boolean;
   /** a commit to select once it is loaded (from blame, a tag, a link) */
   focus?: string;
+  /** open the compare bar with these sides (from the Branches or Tags tab) */
+  cmpFrom?: string;
+  cmpTo?: string;
 }>();
 const emit = defineEmits<{
   updated: [d: GitRepoDetail];
@@ -318,9 +323,20 @@ function compareWithHead(hash: string) {
   compareTo.value = "HEAD";
   compareOpen.value = true;
 }
+watch(
+  () => [props.cmpFrom, props.cmpTo] as const,
+  ([f, t]) => {
+    if (!f) return;
+    compareFrom.value = f;
+    compareTo.value = t || "HEAD";
+    compareOpen.value = true;
+  },
+  { immediate: true },
+);
 const refOptions = computed(() => [
   "HEAD",
   ...props.branches.map((b) => b.name),
+  ...(props.tags ?? []).map((t) => t.name),
 ]);
 
 /** a commit-menu command changed the branch; the graph reloads when HEAD moves */

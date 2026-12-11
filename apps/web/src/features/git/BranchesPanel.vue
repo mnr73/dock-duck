@@ -13,6 +13,8 @@ import type { GitBranch, GitRepo, GitRepoDetail } from "@/api/types";
 import { useGitOpsStore } from "@/stores/gitOps";
 import { shortAgo } from "@/utils/git";
 
+import MergeDialog from "./MergeDialog.vue";
+
 /** Local and remote branches with checkout, create, rename, delete, merge and rebase. */
 const props = defineProps<{
   repo: GitRepo;
@@ -20,7 +22,13 @@ const props = defineProps<{
   writeEnabled: boolean;
   dirty: boolean;
 }>();
-const emit = defineEmits<{ updated: [d: GitRepoDetail] }>();
+const emit = defineEmits<{
+  updated: [d: GitRepoDetail];
+  compare: [from: string, to: string];
+}>();
+
+const mergeOpen = ref(false);
+const mergeFrom = ref("");
 
 const ops = useGitOpsStore();
 const now = new Date();
@@ -180,12 +188,12 @@ function menu(b: GitBranch): MenuItem[] {
   if (!b.current)
     items.push(
       {
-        label: `Merge into ${cur || "HEAD"}`,
+        label: `Merge into ${cur || "HEAD"}…`,
         disabled: props.dirty || !cur,
         hint: props.dirty ? "Commit or stash your changes first" : undefined,
         onSelect: () => {
-          if (window.confirm(`Merge ${b.name} into ${cur}?`))
-            void ops.start(props.repo.id, "merge", { rev: b.name });
+          mergeFrom.value = b.name;
+          mergeOpen.value = true;
         },
       },
       {
@@ -202,6 +210,12 @@ function menu(b: GitBranch): MenuItem[] {
         },
       },
     );
+  if (!b.current)
+    items.push({
+      label: `Compare with ${cur || "HEAD"}`,
+      separator: true,
+      onSelect: () => emit("compare", b.name, cur || "HEAD"),
+    });
   items.push({
     label: "New branch from here…",
     onSelect: () => void openNew(b.name),
@@ -510,5 +524,6 @@ function menu(b: GitBranch): MenuItem[] {
         </p>
       </div>
     </div>
+    <MergeDialog v-model:open="mergeOpen" :repo="repo" :from="mergeFrom" />
   </section>
 </template>

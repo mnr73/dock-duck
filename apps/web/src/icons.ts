@@ -88,6 +88,8 @@ export { default as IconFolderGit } from "~icons/lucide/folder-git-2";
 export { default as IconGitFetch } from "~icons/lucide/cloud-download";
 export { default as IconGitPull } from "~icons/lucide/arrow-down-to-line";
 export { default as IconGitPush } from "~icons/lucide/arrow-up-from-line";
+export { default as IconMerge } from "~icons/lucide/git-merge";
+export { default as IconSwap } from "~icons/lucide/arrow-left-right";
 export { default as IconDensityCompact } from "~icons/lucide/rows-4";
 export { default as IconDensityComfy } from "~icons/lucide/rows-2";
 

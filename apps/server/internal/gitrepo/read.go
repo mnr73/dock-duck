@@ -620,12 +620,16 @@ func (g Git) CountCommits(ctx context.Context, dir string) (int, error) {
 // Comparison is what `to` has that `from` does not (`from...to` uses their merge base
 // for the files, like a pull request does).
 type Comparison struct {
-	From    string     `json:"from"`
-	To      string     `json:"to"`
-	Ahead   int        `json:"ahead"`  // commits only in to
-	Behind  int        `json:"behind"` // commits only in from
-	Commits []Commit   `json:"commits"`
-	Files   []FileStat `json:"files"`
+	From    string   `json:"from"`
+	To      string   `json:"to"`
+	Ahead   int      `json:"ahead"`  // commits only in to
+	Behind  int      `json:"behind"` // commits only in from
+	Commits []Commit `json:"commits"`
+	// BehindCommits: the commits only in from (the other side), newest first.
+	BehindCommits []Commit   `json:"behind_commits"`
+	Files         []FileStat `json:"files"`
+	// Direct: Files are from → to as they are (two dots), not since the merge base.
+	Direct bool `json:"direct"`
 	// MergeBase is where the two lines split ("" when they share no history).
 	MergeBase string `json:"merge_base"`
 }
@@ -634,33 +638,49 @@ type Comparison struct {
 const maxCompareCommits = 500
 
 // Compare compares two revisions.
-func (g Git) Compare(ctx context.Context, dir, from, to string) (Comparison, error) {
+func (g Git) Compare(ctx context.Context, dir, from, to string, direct bool) (Comparison, error) {
 	if !validRev(from) || !validRev(to) {
 		return Comparison{}, ErrBadName
 	}
-	c := Comparison{From: from, To: to, Commits: []Commit{}, Files: []FileStat{}}
+	c := Comparison{From: from, To: to, Commits: []Commit{}, BehindCommits: []Commit{}, Files: []FileStat{}, Direct: direct}
 	var err error
 	if c.Behind, c.Ahead, err = g.leftRight(ctx, dir, from, to); err != nil {
 		return c, err
 	}
-	out, err := g.read(ctx, dir, nil, []string{"log", "--no-color", "--format=" + commitFormat + "%x1e",
-		"-n", strconv.Itoa(maxCompareCommits), "--end-of-options", from + ".." + to, "--"})
-	if err != nil {
+	if c.Commits, err = g.commitsIn(ctx, dir, from+".."+to); err != nil {
 		return c, err
 	}
-	for _, rec := range strings.Split(string(out), "\x1e") {
-		if cm, ok := parseCommit(strings.TrimLeft(rec, "\n")); ok {
-			c.Commits = append(c.Commits, cm)
-		}
+	if c.BehindCommits, err = g.commitsIn(ctx, dir, to+".."+from); err != nil {
+		return c, err
 	}
 	mb, err := g.read(ctx, dir, nil, []string{"merge-base", "--end-of-options", from, to}, 1)
 	if err != nil {
 		return c, err
 	}
 	c.MergeBase = strings.TrimSpace(string(mb))
+	if direct {
+		c.Files, err = g.diffStat(ctx, dir, from, to)
+		return c, err
+	}
 	if c.MergeBase == "" {
 		return c, nil
 	}
 	c.Files, err = g.diffStat(ctx, dir, c.MergeBase, to)
 	return c, err
+}
+
+// commitsIn lists the commits of a range (a..b), newest first, at most maxCompareCommits.
+func (g Git) commitsIn(ctx context.Context, dir, rng string) ([]Commit, error) {
+	list := []Commit{}
+	out, err := g.read(ctx, dir, nil, []string{"log", "--no-color", "--format=" + commitFormat + "%x1e",
+		"-n", strconv.Itoa(maxCompareCommits), "--end-of-options", rng, "--"})
+	if err != nil {
+		return list, err
+	}
+	for _, rec := range strings.Split(string(out), "\x1e") {
+		if cm, ok := parseCommit(strings.TrimLeft(rec, "\n")); ok {
+			list = append(list, cm)
+		}
+	}
+	return list, nil
 }

@@ -89,6 +89,7 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 		mux.HandleFunc("GET /api/v1/git/{repo}/blame", h.gitBlame)
 		mux.HandleFunc("GET /api/v1/git/{repo}/files", h.gitFiles)
 		mux.HandleFunc("GET /api/v1/git/{repo}/activity", h.gitActivity)
+		mux.HandleFunc("GET /api/v1/git/{repo}/merge-preview", h.gitMergePreview)
 		mux.HandleFunc("PUT /api/v1/git/{repo}/base", h.putGitBase)
 		mux.HandleFunc("GET /api/v1/git/{repo}/identity", h.gitIdentity)
 		mux.HandleFunc("POST /api/v1/git/{repo}/stage", h.requireGitWrite(h.gitStage))
@@ -102,6 +103,8 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 		mux.HandleFunc("POST /api/v1/git/{repo}/stash", h.requireGitWrite(h.gitStashSave))
 		mux.HandleFunc("POST /api/v1/git/{repo}/stash/action", h.requireGitWrite(h.gitStashAction))
 		mux.HandleFunc("POST /api/v1/git/{repo}/abort", h.requireGitWrite(h.gitAbort))
+		mux.HandleFunc("POST /api/v1/git/{repo}/tags", h.requireGitWrite(h.gitTagCreate))
+		mux.HandleFunc("POST /api/v1/git/{repo}/tags/delete", h.requireGitWrite(h.gitTagDelete))
 		mux.HandleFunc("POST /api/v1/git/{repo}/reset", h.requireGitWrite(h.gitReset))
 		mux.HandleFunc("POST /api/v1/git-fetch-all", h.requireGitWrite(h.gitFetchAll))
 		if d.Terminals != nil {

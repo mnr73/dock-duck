@@ -22,6 +22,7 @@ import { avatarHue, initials } from "@/utils/git";
 
 import DiffView from "./DiffView.vue";
 import FileStatList from "./FileStatList.vue";
+import MergeDialog from "./MergeDialog.vue";
 
 /** The right-hand panel of History: one commit's message, people, parents and files. */
 const props = defineProps<{
@@ -39,6 +40,7 @@ const emit = defineEmits<{
 }>();
 
 const detail = ref<GitCommitDetail | null>(null);
+const mergeOpen = ref(false);
 const error = ref("");
 const file = ref<string | null>(null);
 const diff = ref<GitDiff | null>(null);
@@ -138,6 +140,29 @@ const actions = computed<MenuItem[]>(() => {
             "Couldn’t create the branch",
           );
       },
+    },
+    {
+      label: "Create tag here…",
+      onSelect: () => {
+        const name = window.prompt(`Tag ${c.short} as:`)?.trim();
+        if (!name) return;
+        const message =
+          window.prompt(
+            "Message for an annotated tag (empty = lightweight tag):",
+            name,
+          ) ?? "";
+        void quick(
+          () => gitApi.createTag(id, name, c.hash, message.trim()),
+          `Tagged ${c.short} as ${name}`,
+          "Couldn’t create the tag",
+        );
+      },
+    },
+    {
+      label: `Merge into ${cur}…`,
+      disabled: props.repo.detached,
+      hint: props.repo.detached ? "check out a branch first" : undefined,
+      onSelect: () => (mergeOpen.value = true),
     },
     {
       label: `Cherry-pick onto ${cur}`,
@@ -372,5 +397,11 @@ function blameLine(path: string, side: "old" | "new", n: number) {
         </p>
       </div>
     </template>
+    <MergeDialog
+      v-if="detail"
+      v-model:open="mergeOpen"
+      :repo="repo"
+      :from="detail.hash"
+    />
   </aside>
 </template>
