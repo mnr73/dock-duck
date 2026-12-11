@@ -25,9 +25,9 @@ Conclusion: the git CLI is fast enough to rescan everything on demand; no index 
 |---|---|---|
 | G1 | **Use the `git` CLI**, argv only, never a shell; no go-git/libgit2 | Same rule as Compose. go-git lacks parts we need (fast status with untracked files, rebase, hooks, the user's ssh config), and the CLI respects the user's `~/.gitconfig` exactly as their terminal does |
 | G2 | **Repositories = the Packages scan** (nearest `.git` under the roots, same depth). One scanner, two views | Packages already finds them; a second list of roots would drift |
-| G3 | **A Git switch, separate from Packages** (`git_enabled`), but reading is low-risk, so it could be **on by default for read-only** and the write actions behind the switch | Reading status/log/diff runs no repository code (see S2). Commit/checkout run hooks |
+| G3 | **Decided:** reading (overview, status, diff, graph, blame) is **on by default**; every write (stage, commit, checkout, branch, stash, fetch/pull/push) and *Terminal here* sit behind `git_write_enabled`, **off by default**, in Settings → Git | Reading status/log/diff runs no repository code (see S2). Commit/checkout run hooks |
 | G4 | **No free command field.** Fixed operations (stage, commit, checkout, fetch, pull, push, stash, …) built by the server from ids + validated names, like scripts | Same as Packages: the browser never sends a command line. A "Terminal here" (host shell in the repo) is a separate, later decision because it is a full shell |
-| G5 | **Network operations only when the user clicks** (Fetch, Pull, Push, "Fetch all"). Optional auto-fetch interval, **off by default** | Standing rule: DockDuck connects out only on request |
+| G5 | **Network operations only when the user clicks** (Fetch, Pull, Push, "Fetch all"). **Decided: no auto-fetch at all** | Standing rule: DockDuck connects out only on request |
 | G6 | Remote operations run as a **session in the terminal machinery** (the same one as scripts): live progress, and a passphrase/host-key prompt can be answered instead of hanging. `GIT_TERMINAL_PROMPT=0` for every non-interactive command | Under systemd there is no `SSH_AUTH_SOCK`; the user must see why a push waits or fails |
 | G7 | Diff viewer = **CodeMirror 6 `@codemirror/merge`** (side-by-side + unified), already on CodeMirror; graph drawn by us (SVG lanes, virtualised list) | No second editor library; graph libraries for Vue are unmaintained or React-only |
 | G8 | **Destructive actions need a typed or explicit confirmation**: discard changes, `reset --hard`, force push (`--force-with-lease` only), delete a branch that is not merged | Same rule as `down -v` |
@@ -54,7 +54,7 @@ Repository page: Changes panel (staged / unstaged / untracked / conflicts), diff
 ### Phase 19 — History graph (2 d)
 Git Graph-style: virtualised commit list with SVG lanes and colours per branch, refs as chips (HEAD, local, remote, tags), paging for long histories, search by message/author/hash, filter by branch. Commit detail: message, author, parents, changed files with +/-; click a file for its diff. Compare two commits or a branch with HEAD.
 
-### Phase 20 — Branches, remotes and everyday commands (2 d)
+### Phase 20 — Branches, remotes, everyday commands and Terminal here (2.5 d)
 Branch list with tracking and ahead/behind; checkout (refuses with uncommitted changes unless the user chooses stash), create from a commit, rename, delete (typed confirmation if not merged). Fetch / Pull (ff-only by default, rebase as an option) / Push (set upstream on first push, `--force-with-lease` behind a confirmation) as live sessions; "Fetch all" for the overview. Stash list: save, apply, pop, drop. Merge and rebase start, with a conflict state that lists the files and offers continue/abort (resolving inside DockDuck is later).
 
 ### Phase 21 — GitLens-style reading (1.5 d)
@@ -67,10 +67,10 @@ Settings → Git (the switch, auto-fetch interval off by default, the identity g
 
 Clone/init new repos, resolving conflicts in a 3-way editor, interactive rebase, cherry-pick UI, submodules/LFS management, pull requests / GitHub-Gitea API, signing setup. Each can be a later phase.
 
-## Open questions for the user
+## Answers (user, 2026-12-11)
 
-1. **Design**: a Claude Design board for the Git tab (overview + repo view + graph), as for Packages, or build from the existing tokens and the references (Git Graph, GitKraken)?
-2. **Switch**: reading on by default and writes behind `git_enabled` (G3), or everything off by default like Packages?
-3. **Auto-fetch**: keep it manual only, or offer the off-by-default interval (G5)?
-4. **Terminal here**: a host shell in the repository folder (useful for anything we do not cover), now or later? It is a full shell as the DockDuck user.
-5. **Order**: is phase 19 (graph) more important to you than phase 18 (changes + commit)? They are independent after phase 17.
+1. Design: a Claude Design board is made from the prompt in `doc/design/git-design-prompt.md`; phase 17 waits for it (phase 16 does not).
+2. Reading on by default, writes behind the switch (G3).
+3. Fetch only on click; no interval (G5).
+4. Phase 18 (changes + commit) before phase 19 (graph).
+5. **Terminal here is in scope now**: a host shell in the repository folder, behind the same write switch, in phase 20 (it reuses the terminal machinery of scripts: one session per click, ended with the switch, `DOCKDUCK_RUN` marker, the user's login shell).
