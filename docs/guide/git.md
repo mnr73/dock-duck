@@ -106,6 +106,32 @@ current branch, revert it, and reset the current branch to it — soft (changes 
 staged), mixed (changes stay in your files) or hard, which throws changes away and
 asks you to type the commit's short hash.
 
+### Files: blame and file history
+
+Every file of `HEAD`, with a finder that matches like an editor's (*invc* finds
+`Invoice.php`; press <kbd>t</kbd> to jump to it). Recently opened files come first.
+
+- **Blame** shows, next to each line, the commit that last changed it: subject,
+  author and age, once per block of lines. A bar on the left colours lines by age
+  within the file (accent = newest, blue = oldest), ranked so one ancient commit does
+  not wash out the rest. Click a block to open that commit in History. Whitespace-only
+  changes are skipped and moved or copied lines are followed to where they came from.
+  Blame reads the committed file; your uncommitted edits are not part of it.
+- **History** lists every commit that touched the file, through renames (*renamed
+  from …*), with `+`/`−`; click one for its diff, *Open in History*, or *Blame at this
+  commit* to read the file as it was then.
+
+**Who changed this line:** in a diff (History, Changes) the line numbers are links.
+A number on the *after* side blames the file at that commit, on the *before* side at
+its parent; in Changes only the *before* side can be blamed (the new lines are not
+committed yet). The Files tab opens at that line, highlighted.
+
+### Activity
+
+Commits per week on the current branch (3 months to 3 years, merges left out), the
+people who made them, when in the week and the day they commit (the author's own
+clock), and the repository's tags with the commit each points at.
+
 ### Branches
 
 Local and remote branches with their upstream, `↑`/`↓` against it, behind/ahead of

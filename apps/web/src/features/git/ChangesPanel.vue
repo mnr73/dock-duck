@@ -32,7 +32,12 @@ const props = defineProps<{
   changes: GitChanges;
   writeEnabled: boolean;
 }>();
-const emit = defineEmits<{ updated: [a: GitWriteAnswer]; reload: [] }>();
+const emit = defineEmits<{
+  updated: [a: GitWriteAnswer];
+  reload: [];
+  /** "who changed this line": the committed file at a line */
+  blame: [path: string, rev: string, line: number];
+}>();
 
 const terminals = useTerminalsStore();
 
@@ -295,6 +300,35 @@ defineExpose({
   select: (section: Section, path: string) =>
     (selected.value = { section, path }),
 });
+
+/** a file that is also staged has index lines that are not HEAD's: no blame there */
+const canBlame = computed(() => {
+  const s = selected.value;
+  if (!s) return false;
+  if (s.section === "staged") return true;
+  return (
+    s.section === "unstaged" &&
+    !props.changes.staged.some((f) => f.path === s.path)
+  );
+});
+
+/**
+ * Only the committed side can be blamed: the "before" lines of a staged diff are
+ * HEAD's; of an unstaged diff the index's, which for unchanged lines is HEAD's too.
+ * A new line has no history yet.
+ */
+function blameLine(side: "old" | "new", n: number) {
+  const s = selected.value;
+  if (!s) return;
+  if (side === "new") {
+    toast.info("This line is not committed yet", {
+      description:
+        "Blame shows committed lines; pick a line on the left (before) side.",
+    });
+    return;
+  }
+  emit("blame", s.path, "HEAD", n);
+}
 </script>
 
 <template>
@@ -588,7 +622,9 @@ defineExpose({
         :diff="diff"
         :actions="hunkActions"
         :busy="busy || loadingDiff"
+        :blameable="canBlame"
         @hunk="hunk"
+        @line="blameLine"
       />
       <div
         v-else-if="loadingDiff"

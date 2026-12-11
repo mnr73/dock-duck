@@ -613,3 +613,71 @@ export interface GitFetchResult {
     ok: boolean;
     error?: string;
 }
+
+/** one commit that touched a file, with the file's name in it (renames) */
+export interface GitFileCommit extends GitCommit {
+    path: string;
+    old_path?: string;
+    /** -1 = binary */
+    added: number;
+    removed: number;
+}
+
+export interface GitFileHistory {
+    commits: GitFileCommit[];
+    more: boolean;
+}
+
+export interface GitBlameCommit {
+    hash: string;
+    author: string;
+    email: string;
+    time: number;
+    subject: string;
+    /** the file's name in that commit when it differs */
+    path?: string;
+    boundary?: boolean;
+}
+
+export interface GitBlameLine {
+    hash: string;
+    /** line number in that commit */
+    orig: number;
+    text: string;
+}
+
+export interface GitBlame {
+    path: string;
+    rev: string;
+    lines: GitBlameLine[];
+    commits: Record<string, GitBlameCommit>;
+    binary?: boolean;
+    truncated?: boolean;
+}
+
+export interface GitFileList {
+    rev: string;
+    files: string[];
+    truncated?: boolean;
+}
+
+export interface GitContributor {
+    name: string;
+    email: string;
+    commits: number;
+    first: number;
+    last: number;
+}
+
+export interface GitActivity {
+    rev: string;
+    /** unix seconds of the first week's Monday (UTC) */
+    since: number;
+    weeks: number[];
+    total: number;
+    contributors: GitContributor[];
+    /** 0 = Monday */
+    weekdays: number[];
+    hours: number[];
+    truncated?: boolean;
+}

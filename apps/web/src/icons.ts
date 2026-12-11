@@ -75,6 +75,11 @@ export { default as IconBranch } from "~icons/lucide/git-branch";
 export { default as IconCompare } from "~icons/lucide/git-compare-arrows";
 export { default as IconLocate } from "~icons/lucide/locate-fixed";
 export { default as IconTag } from "~icons/lucide/tag";
+/** Git reading (phase 21): file view with blame, file history, activity */
+export { default as IconFileText } from "~icons/lucide/file-text";
+export { default as IconFileHistory } from "~icons/lucide/file-clock";
+export { default as IconActivity } from "~icons/lucide/chart-column";
+export { default as IconBlame } from "~icons/lucide/text-search";
 export { default as IconPackages } from "~icons/lucide/package";
 /** Databases workspace (not built yet) */
 export { default as IconDatabases } from "~icons/lucide/database";

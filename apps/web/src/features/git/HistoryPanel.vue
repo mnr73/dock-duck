@@ -45,8 +45,13 @@ const props = defineProps<{
   repo: GitRepo;
   branches: GitBranch[];
   writeEnabled?: boolean;
+  /** a commit to select once it is loaded (from blame, a tag, a link) */
+  focus?: string;
 }>();
-const emit = defineEmits<{ updated: [d: GitRepoDetail] }>();
+const emit = defineEmits<{
+  updated: [d: GitRepoDetail];
+  blame: [path: string, rev: string, line: number];
+}>();
 
 const ROW = 30;
 const LANE = 14;
@@ -274,6 +279,15 @@ async function reveal(hash: string) {
     await loadPage(false);
   select(hash, true);
 }
+
+// a commit asked for from outside (blame, a tag): select it once the list is in
+watch(
+  () => [props.focus, commits.value.length > 0] as const,
+  ([h, ready]) => {
+    if (h && ready && selected.value !== h) void reveal(h);
+  },
+  { immediate: true },
+);
 
 // ---- refs ----
 function refClass(r: GitRef): string {
@@ -639,6 +653,7 @@ function onChanged(d: GitRepoDetail) {
         @pick="(h) => reveal(h)"
         @compare="compareWithHead"
         @close="selected = null"
+        @blame="(p, r, l) => emit('blame', p, r, l)"
       />
       <aside
         v-else

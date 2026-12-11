@@ -7,8 +7,10 @@ import { useIntervalFn, useWindowFocus, whenever } from "@vueuse/core";
 
 import Spinner from "@/components/ui/Spinner.vue";
 
+import ActivityPanel from "@/features/git/ActivityPanel.vue";
 import BranchesPanel from "@/features/git/BranchesPanel.vue";
 import ChangesPanel from "@/features/git/ChangesPanel.vue";
+import FilesPanel from "@/features/git/FilesPanel.vue";
 import HistoryPanel from "@/features/git/HistoryPanel.vue";
 import OpsPanel from "@/features/git/OpsPanel.vue";
 import RepoHeader from "@/features/git/RepoHeader.vue";
@@ -72,8 +74,23 @@ useIntervalFn(() => {
 }, 15_000);
 whenever(useWindowFocus(), () => void load());
 
-type Tab = "changes" | "history" | "branches" | "stashes" | "remotes";
-const TABS: Tab[] = ["changes", "history", "branches", "stashes", "remotes"];
+type Tab =
+  | "changes"
+  | "history"
+  | "files"
+  | "activity"
+  | "branches"
+  | "stashes"
+  | "remotes";
+const TABS: Tab[] = [
+  "changes",
+  "history",
+  "files",
+  "activity",
+  "branches",
+  "stashes",
+  "remotes",
+];
 // the tab lives in the URL (?tab=history): it survives a reload and can be linked
 const tab = computed<Tab>({
   get: () => {
@@ -82,7 +99,7 @@ const tab = computed<Tab>({
   },
   set: (t) =>
     void router.replace({
-      query: { ...route.query, tab: t === "changes" ? undefined : t },
+      query: { tab: t === "changes" ? undefined : t },
     }),
 });
 const d = computed(() => detail.value);
@@ -98,6 +115,8 @@ const changeTotal = computed(() => {
 const tabs = computed(() => [
   { id: "changes" as const, label: "Changes", n: changeTotal.value },
   { id: "history" as const, label: "History", n: null },
+  { id: "files" as const, label: "Files", n: null },
+  { id: "activity" as const, label: "Activity", n: null },
   {
     id: "branches" as const,
     label: "Branches",
@@ -118,6 +137,25 @@ const dirty = computed(() => {
   const c = d.value?.changes;
   return !!c && c.staged.length + c.unstaged.length + c.conflicts.length > 0;
 });
+// Files tab state and History's focus commit live in the URL too
+const q = (k: string) => String(route.query[k] ?? "");
+const fileQ = computed(() => q("file"));
+const revQ = computed(() => q("rev"));
+const lineQ = computed(() => Number(q("line")) || 0);
+function openFile(file: string, rev = "", line = 0) {
+  void router.push({
+    query: {
+      tab: "files",
+      file,
+      ...(rev ? { rev } : {}),
+      ...(line ? { line: String(line) } : {}),
+    },
+  });
+}
+function openCommit(hash: string) {
+  void router.push({ query: { tab: "history", commit: hash } });
+}
+
 function applyDetail(x: GitRepoDetail) {
   detail.value = x;
   git.upsert(x.repo);
@@ -206,6 +244,7 @@ function applyDetail(x: GitRepoDetail) {
           :write-enabled="d.write_enabled"
           @updated="applyWrite"
           @reload="load"
+          @blame="(path, rev, line) => openFile(path, rev, line)"
         />
 
         <HistoryPanel
@@ -213,7 +252,26 @@ function applyDetail(x: GitRepoDetail) {
           :repo="d.repo"
           :branches="d.branches"
           :write-enabled="d.write_enabled"
+          :focus="q('commit')"
           @updated="applyDetail"
+          @blame="(path, rev, line) => openFile(path, rev, line)"
+        />
+
+        <FilesPanel
+          v-else-if="tab === 'files'"
+          :repo="d.repo"
+          :file="fileQ"
+          :rev="revQ"
+          :line="lineQ"
+          @open="openFile"
+          @commit="openCommit"
+        />
+
+        <ActivityPanel
+          v-else-if="tab === 'activity'"
+          :repo="d.repo"
+          :tags="d.tags"
+          @commit="openCommit"
         />
 
         <BranchesPanel

@@ -150,3 +150,54 @@ html[data-density="compact"] tbody td {
 .dd-kv {
     grid-template-columns: 74px minmax(0, 1fr);
 }
+
+/* blame: the age of the commit that last changed a line, newest (0) to oldest (9),
+   as a bar in the gutter; warm = recent, like GitLens' heatmap */
+.dd-age {
+    --age-c: color-mix(
+        in srgb,
+        var(--color-accent) calc(100% - var(--age) * 10%),
+        var(--color-info) calc(var(--age) * 10%)
+    );
+    background: color-mix(
+        in srgb,
+        var(--age-c) calc(100% - var(--age) * 6%),
+        transparent
+    );
+}
+.dd-age-0 {
+    --age: 0;
+}
+.dd-age-1 {
+    --age: 1;
+}
+.dd-age-2 {
+    --age: 2;
+}
+.dd-age-3 {
+    --age: 3;
+}
+.dd-age-4 {
+    --age: 4;
+}
+.dd-age-5 {
+    --age: 5;
+}
+.dd-age-6 {
+    --age: 6;
+}
+.dd-age-7 {
+    --age: 7;
+}
+.dd-age-8 {
+    --age: 8;
+}
+.dd-age-9 {
+    --age: 9;
+}
+.dd-blame-cols {
+    grid-template-columns: 6px 240px 44px minmax(0, 1fr);
+}
+.dd-filelog-cols {
+    grid-template-columns: 64px minmax(0, 1fr) 140px 70px 72px;
+}

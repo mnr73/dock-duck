@@ -34,6 +34,8 @@ const emit = defineEmits<{
   pick: [hash: string];
   compare: [hash: string];
   close: [];
+  /** "who changed this line": the file at a revision, at a line */
+  blame: [path: string, rev: string, line: number];
 }>();
 
 const detail = ref<GitCommitDetail | null>(null);
@@ -198,6 +200,15 @@ async function reset(
     "Couldn’t reset",
   );
 }
+
+/** a line of this commit's diff: after = this commit, before = its first parent */
+function blameLine(path: string, side: "old" | "new", n: number) {
+  const c = detail.value;
+  if (!c) return;
+  const f = c.files.find((x) => x.path === path);
+  if (side === "new") emit("blame", path, c.hash, n);
+  else if (c.parents[0]) emit("blame", f?.orig || path, c.parents[0], n);
+}
 </script>
 
 <template>
@@ -333,7 +344,13 @@ async function reset(
             <div
               class="mx-1 mt-0.5 mb-2 flex max-h-[420px] flex-col overflow-hidden rounded-md border border-line"
             >
-              <DiffView v-if="diff && file === path" :diff="diff" compact />
+              <DiffView
+                v-if="diff && file === path"
+                :diff="diff"
+                compact
+                blameable
+                @line="(side, n) => blameLine(path, side, n)"
+              />
               <div
                 v-else-if="diffLoading"
                 class="flex items-center gap-2 p-3 text-muted"

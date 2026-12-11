@@ -222,3 +222,53 @@ func putBody(h http.Handler, path, body string) *httptest.ResponseRecorder {
 	h.ServeHTTP(rec, req)
 	return rec
 }
+
+func TestGitReadingRoutes(t *testing.T) {
+	h, _, app := gitEnv(t)
+	base := "/api/v1/git/" + config.RootID(app)
+	q := func(p string, kv ...string) string {
+		v := url.Values{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			v.Set(kv[i], kv[i+1])
+		}
+		return base + p + "?" + v.Encode()
+	}
+	fl := decodeT[gitrepo.FileHistory](t, getJSON(h, "GET", q("/file-log", "path", "a.txt")))
+	if len(fl.Commits) != 1 || fl.Commits[0].Subject != "first" || fl.Commits[0].Path != "a.txt" {
+		t.Errorf("file log: %+v", fl)
+	}
+	b := decodeT[gitrepo.Blame](t, getJSON(h, "GET", q("/blame", "path", "f.txt")))
+	if len(b.Lines) != 1 || b.Commits[b.Lines[0].Hash].Subject != "feature work" {
+		t.Errorf("blame: %+v", b)
+	}
+	files := decodeT[gitrepo.FileList](t, getJSON(h, "GET", q("/files")))
+	if strings.Join(files.Files, ",") != "a.txt,f.txt" { // new.txt is untracked
+		t.Errorf("files: %+v", files)
+	}
+	act := decodeT[gitrepo.Activity](t, getJSON(h, "GET", q("/activity", "weeks", "8")))
+	if len(act.Weeks) != 8 || act.Total != 2 || len(act.Contributors) != 1 {
+		t.Errorf("activity: %+v", act)
+	}
+	for _, c := range []struct {
+		path string
+		code int
+	}{
+		{q("/blame", "path", "nope.txt"), http.StatusNotFound},
+		{q("/blame", "path", "../etc/passwd"), http.StatusBadRequest},
+		{q("/blame", "path", "a.txt", "rev", "--output=/tmp/x"), http.StatusBadRequest},
+		{q("/file-log", "path", "a.txt", "rev", "nosuchbranch"), http.StatusNotFound},
+		{q("/files", "rev", "-p"), http.StatusBadRequest},
+		{q("/activity", "rev", "..main"), http.StatusBadRequest},
+	} {
+		if rec := getJSON(h, "GET", c.path); rec.Code != c.code {
+			t.Errorf("%s: %d %s", c.path, rec.Code, rec.Body)
+		}
+	}
+	// reads need no switch, and nothing JSON-null reaches the UI
+	for _, p := range []string{q("/file-log", "path", "zzz"), q("/activity")} {
+		rec := getJSON(h, "GET", p)
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "null") {
+			t.Errorf("%s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+}

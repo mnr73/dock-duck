@@ -48,6 +48,10 @@ Reads are always allowed. Every write answers `403 git_read_only` until `PUT /ap
 | `GET /git/{repo}/commits/{sha}` | one commit with body, committer and changed files |
 | `GET /git/{repo}/compare?from=&to=` | commits in `to` not in `from`, files changed since the merge base |
 | `GET /git/{repo}/identity` | `user.name` / `user.email` git commits with |
+| `GET /git/{repo}/files?rev=` | `{rev, files[]}`: every file of the revision (default `HEAD`), from the object store |
+| `GET /git/{repo}/file-log?path=&rev=&skip=&limit=` | `{commits[{…commit, path, old_path?, added, removed}], more}`: the commits that touched a file, following renames |
+| `GET /git/{repo}/blame?path=&rev=` | `{path, rev, lines[{hash, orig, text}], commits{hash: {author, email, time, subject, path?, boundary?}}, binary?, truncated?}`; 404 `not_in_rev` |
+| `GET /git/{repo}/activity?weeks=&rev=` | `{since, weeks[], total, contributors[], weekdays[7], hours[24]}`: non-merge commits per week (Monday UTC), per author |
 | `POST /git/{repo}/stage` / `unstage` | `{paths: [...]}` or `{all: true}` |
 | `POST /git/{repo}/discard` | `{paths, confirm: true}`; an untracked file is deleted |
 | `POST /git/{repo}/hunk` | `{path, index, digest, action: stage\|unstage\|discard}`; 409 `stale` when the file changed since that diff |

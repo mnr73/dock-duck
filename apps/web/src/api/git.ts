@@ -1,10 +1,14 @@
 import { api } from "./client";
 import type {
+    GitActivity,
+    GitBlame,
     GitCommitDetail,
     GitComparison,
     GitDiff,
     GitDiffKind,
     GitFetchResult,
+    GitFileHistory,
+    GitFileList,
     GitIdentity,
     GitLogPage,
     GitOp,
@@ -62,6 +66,31 @@ export const gitApi = {
             `${repo(id)}/compare?${new URLSearchParams({ from, to })}`,
         ),
     identity: (id: string) => api.get<GitIdentity>(`${repo(id)}/identity`),
+    fileLog: (
+        id: string,
+        path: string,
+        o: { skip?: number; limit?: number; rev?: string } = {},
+    ) =>
+        api.get<GitFileHistory>(
+            `${repo(id)}/file-log?${new URLSearchParams({
+                path,
+                skip: String(o.skip ?? 0),
+                limit: String(o.limit ?? 100),
+                ...(o.rev ? { rev: o.rev } : {}),
+            })}`,
+        ),
+    blame: (id: string, path: string, rev = "") =>
+        api.get<GitBlame>(
+            `${repo(id)}/blame?${new URLSearchParams({ path, ...(rev ? { rev } : {}) })}`,
+        ),
+    files: (id: string, rev = "") =>
+        api.get<GitFileList>(
+            `${repo(id)}/files${rev ? `?${new URLSearchParams({ rev })}` : ""}`,
+        ),
+    activity: (id: string, weeks: number, rev = "") =>
+        api.get<GitActivity>(
+            `${repo(id)}/activity?${new URLSearchParams({ weeks: String(weeks), ...(rev ? { rev } : {}) })}`,
+        ),
 
     // writes: refused with 403 git_read_only until Settings → Git allows changes
     stage: (id: string, paths: string[], all = false) =>

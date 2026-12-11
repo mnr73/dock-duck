@@ -170,6 +170,11 @@ func TestAHostileRepositoryConfigRunsNothing(t *testing.T) {
 		"tags":     func() error { _, err := g.Tags(c, dir); return err },
 		"stashes":  func() error { _, err := g.Stashes(c, dir); return err },
 		"remotes":  func() error { _, err := g.Remotes(c, dir); return err },
+		"file log": func() error { _, err := g.FileLog(c, dir, "a.txt", "", 0, 50); return err },
+		"blame":    func() error { _, err := g.FileBlame(c, dir, "a.txt", ""); return err },
+		"blame b":  func() error { _, err := g.FileBlame(c, dir, "b.txt", "v1"); return err },
+		"files":    func() error { _, err := g.Files(c, dir, ""); return err },
+		"activity": func() error { _, err := g.Activity(c, dir, "", 52, time.Now()); return err },
 	}
 	for name, step := range steps {
 		_ = os.Remove(marker)

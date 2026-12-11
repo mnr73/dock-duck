@@ -25,9 +25,13 @@ const props = defineProps<{
   busy?: boolean;
   /** narrow panels (commit detail): always unified, no file header */
   compact?: boolean;
+  /** line numbers are buttons: "who changed this line" (blame) */
+  blameable?: boolean;
 }>();
 const emit = defineEmits<{
   hunk: [index: number, action: "stage" | "unstage" | "discard"];
+  /** a line number was clicked: the old side (before) or the new side (after) */
+  line: [side: "old" | "new", n: number];
 }>();
 
 const stored = useStorage<"split" | "unified">(
@@ -232,7 +236,16 @@ const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
                   class="select-none border-r border-line/50 pr-2 text-right align-top text-dim"
                   :class="lineBg(r.item.left)"
                 >
-                  {{ r.item.left?.old ?? "" }}
+                  <button
+                    v-if="blameable && r.item.left?.old"
+                    type="button"
+                    class="hover:text-accent-text hover:underline"
+                    :title="`Who changed line ${r.item.left.old} (before)`"
+                    @click="emit('line', 'old', r.item.left.old)"
+                  >
+                    {{ r.item.left.old }}
+                  </button>
+                  <template v-else>{{ r.item.left?.old ?? "" }}</template>
                 </td>
                 <td
                   class="pl-2 align-top break-all whitespace-pre-wrap"
@@ -253,7 +266,16 @@ const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
                   class="select-none border-x border-line/50 pr-2 text-right align-top text-dim"
                   :class="lineBg(r.item.right)"
                 >
-                  {{ r.item.right?.new ?? "" }}
+                  <button
+                    v-if="blameable && r.item.right?.new"
+                    type="button"
+                    class="hover:text-accent-text hover:underline"
+                    :title="`Who changed line ${r.item.right.new}`"
+                    @click="emit('line', 'new', r.item.right.new)"
+                  >
+                    {{ r.item.right.new }}
+                  </button>
+                  <template v-else>{{ r.item.right?.new ?? "" }}</template>
                 </td>
                 <td
                   class="pl-2 align-top break-all whitespace-pre-wrap"
@@ -306,12 +328,30 @@ const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
               </tr>
               <tr v-else :class="lineBg(r.item)">
                 <td class="select-none pr-2 text-right align-top text-dim">
-                  {{ r.item.old ?? "" }}
+                  <button
+                    v-if="blameable && r.item.old"
+                    type="button"
+                    class="hover:text-accent-text hover:underline"
+                    :title="`Who changed line ${r.item.old} (before)`"
+                    @click="emit('line', 'old', r.item.old)"
+                  >
+                    {{ r.item.old }}
+                  </button>
+                  <template v-else>{{ r.item.old ?? "" }}</template>
                 </td>
                 <td
                   class="select-none border-r border-line/50 pr-2 text-right align-top text-dim"
                 >
-                  {{ r.item.new ?? "" }}
+                  <button
+                    v-if="blameable && r.item.new"
+                    type="button"
+                    class="hover:text-accent-text hover:underline"
+                    :title="`Who changed line ${r.item.new}`"
+                    @click="emit('line', 'new', r.item.new)"
+                  >
+                    {{ r.item.new }}
+                  </button>
+                  <template v-else>{{ r.item.new ?? "" }}</template>
                 </td>
                 <td
                   class="select-none text-center align-top"

@@ -144,6 +144,17 @@ On without a switch: reading runs no program from a repository (see `doc/09-git.
 
 Names from the client (`rev`, `from`, `to`, `sha`) must be a commit id or a plain ref name (no leading `-`, no `..`, `@{`, `~`, `^`, `:`, spaces); `path` must be relative without `..`. Anything else is 400 `bad_name`; an unknown commit is 404 `not_found`.
 
+### Reading like GitLens (phase 21)
+
+Reads, always allowed, through the same safe reader (no textconv, no external diff, no hooks, no network). The working tree is never read: blame and files read a revision.
+
+| Endpoint | Answer |
+|---|---|
+| `GET /git/{repo}/files?rev=` | `{rev, files[], truncated?}`: `ls-tree -r` of the revision (default `HEAD`), ≤100 000 paths; an empty repository answers `[]` |
+| `GET /git/{repo}/file-log?path=&rev=&skip=&limit=` | `{commits[{hash, short, subject, author, email, time, path, old_path?, added, removed}], more}`; `log --follow -M --numstat`, `path` = the file's name in that commit, `old_path` on the rename commit, `added = -1` for binary; limit ≤500 (default 100). Paging is done on the server (git's `--skip` counts before `--follow` filters) |
+| `GET /git/{repo}/blame?path=&rev=` | `{path, rev, lines[{hash, orig, text}], commits{<hash>: {hash, author, email, time, subject, path?, boundary?}}, binary?, truncated?}`; `blame --porcelain --no-textconv --root -w -M -C`; ≤20 000 lines; 404 `not_in_rev` when the file is not in that revision; a binary file answers `binary: true` and no lines |
+| `GET /git/{repo}/activity?weeks=&rev=` | `{rev, since, weeks[], total, contributors[{name, email, commits, first, last}], weekdays[7] (0 = Monday), hours[24], truncated?}`; non-merge commits of `rev` (default `HEAD`) whose author date is in the last `weeks` (1–260, default 52) weeks; weeks start Monday 00:00 UTC; authors grouped by e-mail (case-insensitive, mailmap applied); weekday/hour on the author's clock |
+
 ### Writes (phase 18)
 
 Every route below answers 403 `git_read_only` while `git_write_enabled` is false. Success answers `{changes, repo}` (fresh change list and overview row) unless noted.

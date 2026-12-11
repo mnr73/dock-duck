@@ -70,3 +70,12 @@ curl -s "${H[@]}" -X POST $B/git-fetch-all | jq '.results[] | select(.ok|not)'
 ```
 
 `merge`/`rebase` take `rev` (a branch); `cherry-pick`/`revert` and `reset` take a whole commit hash. A hard reset needs `confirm` = the hash's first 7 characters. One command per repository at a time (409 `already_running`).
+
+Reading (always allowed, committed content only):
+
+```sh
+curl -s "$B/git/$REPO/files" | jq '.files | length'
+curl -s "$B/git/$REPO/blame?path=app/Models/User.php" | jq '.lines[9] as $l | .commits[$l.hash] | {author, subject}'   # who changed line 10
+curl -s "$B/git/$REPO/file-log?path=app/Models/User.php" | jq '.commits[] | {short, subject, path, old_path}'
+curl -s "$B/git/$REPO/activity?weeks=26" | jq '{total, top: .contributors[0]}'
+```

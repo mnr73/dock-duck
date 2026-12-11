@@ -57,7 +57,7 @@ Git Graph-style: virtualised commit list with SVG lanes and colours per branch, 
 ### Phase 20 — Branches, remotes, everyday commands and Terminal here (2.5 d)
 Branch list with tracking and ahead/behind; checkout (refuses with uncommitted changes unless the user chooses stash), create from a commit, rename, delete (typed confirmation if not merged). Fetch / Pull (ff-only by default, rebase as an option) / Push (set upstream on first push, `--force-with-lease` behind a confirmation) as live sessions; "Fetch all" for the overview. Stash list: save, apply, pop, drop. Merge and rebase start, with a conflict state that lists the files and offers continue/abort (resolving inside DockDuck is later).
 
-### Phase 21 — GitLens-style reading (1.5 d)
+### Phase 21 — GitLens-style reading (1.5 d) — done
 File history (commits that touched a file, with renames), blame view with age colouring and the commit on hover, "who changed this line" from the diff viewer, contributors and activity per repo (commits per week), tags/releases list.
 
 ### Phase 22 — Settings, docs, audit, release v0.3.0 (1 d)
