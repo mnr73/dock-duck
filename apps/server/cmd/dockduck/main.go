@@ -19,6 +19,7 @@ import (
 	"dockduck/internal/contexts"
 	"dockduck/internal/dockercli"
 	"dockduck/internal/events"
+	"dockduck/internal/gitrepo"
 	"dockduck/internal/jobs"
 	"dockduck/internal/packages"
 	"dockduck/internal/ports"
@@ -116,6 +117,7 @@ func run(addr, cfgPath string) error {
 			Events:     events.New(docker),
 			Ports:      &ports.Service{Docker: docker},
 			Packages:   pkgs,
+			Git:        &gitrepo.Service{Store: store},
 			Streamer:   docker,
 			Stdin:      docker,
 			Runner:     docker,

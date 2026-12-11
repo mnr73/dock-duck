@@ -9,6 +9,7 @@ import (
 
 	"dockduck/internal/config"
 	"dockduck/internal/dockercli"
+	"dockduck/internal/gitrepo"
 )
 
 // settingsView is what the Settings page reads. Only server-side preferences live
@@ -20,6 +21,10 @@ type settingsView struct {
 	MaxScanDepth   int    `json:"max_scan_depth"`
 	// PackagesEnabled: the Packages workspace (scripts run on the host) is on.
 	PackagesEnabled bool `json:"packages_enabled"`
+	// GitWriteEnabled: the Git tab may change repositories (off by default).
+	GitWriteEnabled bool `json:"git_write_enabled"`
+	// GitBase: what "behind · ahead" compares with (default | develop | upstream).
+	GitBase string `json:"git_base"`
 	// ComposeVersion is what `docker compose version --short` says ("" if unavailable).
 	ComposeVersion string `json:"compose_version"`
 	ConfigPath     string `json:"config_path"`
@@ -30,7 +35,10 @@ func (h *dockerHandlers) settingsView(ctx context.Context) settingsView {
 	v := settingsView{
 		DefaultContext: s.DefaultContext, SyncCLI: s.SyncCLI, ScanDepth: s.ScanDepth,
 		MaxScanDepth: config.MaxScanDepth, ConfigPath: h.Store.Path(),
-		PackagesEnabled: s.PackagesEnabled,
+		PackagesEnabled: s.PackagesEnabled, GitWriteEnabled: s.GitWriteEnabled, GitBase: s.GitBase,
+	}
+	if v.GitBase == "" {
+		v.GitBase = gitrepo.BaseDefault
 	}
 	cctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
@@ -53,9 +61,15 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 		SyncCLI        *bool   `json:"sync_cli"`
 		ScanDepth      *int    `json:"scan_depth"`
 		// PackagesEnabled switches the Packages workspace on or off.
-		PackagesEnabled *bool `json:"packages_enabled"`
+		PackagesEnabled *bool   `json:"packages_enabled"`
+		GitWriteEnabled *bool   `json:"git_write_enabled"`
+		GitBase         *string `json:"git_base"`
 	}
 	if !decode(w, r, &body) {
+		return
+	}
+	if b := body.GitBase; b != nil && *b != gitrepo.BaseDefault && *b != gitrepo.BaseDevelop && *b != gitrepo.BaseUpstream {
+		WriteError(w, http.StatusBadRequest, "invalid_git_base", "git_base must be default, develop or upstream")
 		return
 	}
 	if d := body.ScanDepth; d != nil && (*d < 1 || *d > config.MaxScanDepth) {
@@ -95,6 +109,12 @@ func (h *dockerHandlers) putSettings(w http.ResponseWriter, r *http.Request) {
 			if was && !*body.PackagesEnabled {
 				stopScripts = true
 			}
+		}
+		if body.GitWriteEnabled != nil {
+			c.Settings.GitWriteEnabled = *body.GitWriteEnabled
+		}
+		if body.GitBase != nil {
+			c.Settings.GitBase = *body.GitBase
 		}
 		if body.ScanDepth != nil && *body.ScanDepth != c.Settings.ScanDepth {
 			c.Settings.ScanDepth = *body.ScanDepth

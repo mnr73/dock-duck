@@ -28,6 +28,15 @@ type Settings struct {
 	// as the user DockDuck runs as, which is wider than Docker access, so it stays
 	// off until the user says otherwise.
 	PackagesEnabled bool `json:"packages_enabled"`
+	// GitWriteEnabled allows the Git tab to change repositories (stage, commit,
+	// checkout, fetch/pull/push, stash) and to open a shell in one. Reading is always
+	// on; writing acts as the DockDuck user with its ssh keys, so it is off by default.
+	GitWriteEnabled bool `json:"git_write_enabled"`
+	// GitBase is what "behind · ahead" compares a branch with: "default" (the
+	// repository's default branch), "develop", or "upstream". "" = default.
+	GitBase string `json:"git_base,omitempty"`
+	// GitBaseOverrides is a base branch chosen for one repository (id -> branch).
+	GitBaseOverrides map[string]string `json:"git_base_overrides,omitempty"`
 }
 
 // Auth holds the app login. Only a hash is stored (argon2id, PHC string).

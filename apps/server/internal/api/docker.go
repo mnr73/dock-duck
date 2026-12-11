@@ -76,6 +76,15 @@ func registerDocker(mux *http.ServeMux, d Deps) {
 	if d.Ports != nil {
 		mux.HandleFunc("GET /api/v1/ports", h.listPorts)
 	}
+	if d.Git != nil {
+		mux.HandleFunc("GET /api/v1/git", h.gitOverview)
+		mux.HandleFunc("GET /api/v1/git/{repo}", h.gitRepoDetail)
+		mux.HandleFunc("GET /api/v1/git/{repo}/log", h.gitLog)
+		mux.HandleFunc("GET /api/v1/git/{repo}/commits/{sha}", h.gitCommit)
+		mux.HandleFunc("GET /api/v1/git/{repo}/diff", h.gitDiff)
+		mux.HandleFunc("GET /api/v1/git/{repo}/compare", h.gitCompare)
+		mux.HandleFunc("PUT /api/v1/git/{repo}/base", h.putGitBase)
+	}
 	if d.Packages != nil {
 		mux.HandleFunc("GET /api/v1/packages", h.requirePackages(h.listPackages))
 		mux.HandleFunc("POST /api/v1/packages/rescan", h.requirePackages(h.rescanPackages))

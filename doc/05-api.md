@@ -127,3 +127,20 @@ Scripts run with the PATH of the user's interactive login shell, asked **once** 
 
 `GET /packages` and `POST /packages/rescan` also return `path_source` (`"shell"`: the PATH of the user's login shell; `"server"`: DockDuck's own) and, for `"server"`, `path_problem` (why the shell could not be used). `PUT /settings {"packages_enabled": false}` ends and forgets every script session (container shells stay) and is logged.
 
+## Git (phase 16, read-only)
+
+On without a switch: reading runs no program from a repository (see `doc/09-git.md`, S2). Repositories are every folder with a `.git` below the roots (same depth as projects); the id is the same as the Packages tab gives that folder. A repository owned by another user answers 403 `not_owned`. Errors never carry the git command line or a path.
+
+| Endpoint | Answer |
+|---|---|
+| `GET /git[?rescan=1]` | `{repos[], git_version, problem?("no_git"), read_at, roots, write_enabled, base}`. Each repo: `id, name, dir, root, branch, detached, head, upstream?, upstream_gone?, ahead, behind, base?, base_ahead, base_behind, staged, modified, untracked, conflicts, stashes, last?{hash, short, subject, author, email, time}, progress?{kind: rebase\|merge\|cherry-pick\|revert\|am\|bisect, step?, total?, branch?, onto?}, fetched_at?, problem?(not_owned\|unreadable\|timeout)`. The folder list is reused for 30 s; the status is always fresh (43 repos ≈ 60 ms) |
+| `GET /git/{repo}` | `{repo (as above), changes{staged[], unstaged[], untracked[], conflicts[]} of {path, orig?, status: M A D R C T U ?}, branches[], tags[], stashes[], remotes[], commits, write_enabled}`. Branch: `name, remote, current, upstream?, upstream_gone?, ahead, behind, base_ahead, base_behind, merged, last`. Remote URLs have any password or token replaced by `***` |
+| `GET /git/{repo}/log?skip=&limit=(≤1000, default 200)&rev=&path=&remotes=0` | `{commits[{hash, short, subject, author, email, time, parents[], refs[{kind: head\|local\|remote\|tag, name}]}], more}`, topological order; `path` follows renames |
+| `GET /git/{repo}/commits/{sha}` | the commit plus `body, committer, commit_time, files[{path, orig?, status, added, removed}]` (−1 = binary) |
+| `GET /git/{repo}/diff?kind=unstaged\|staged\|untracked\|commit\|range&path=&from=&to=&context=` | `{path, binary, patch, truncated}` (unified diff text, cut at 2 MB) |
+| `GET /git/{repo}/compare?from=&to=` | `{from, to, ahead, behind, commits[] (≤500), files[], merge_base}`: what `to` has that `from` does not, files against the merge base |
+| `PUT /git/{repo}/base` `{"branch": "develop"}` | the base branch of one repository (`""` = back to Settings); 400 if the branch does not exist; answers the overview row |
+
+Names from the client (`rev`, `from`, `to`, `sha`) must be a commit id or a plain ref name (no leading `-`, no `..`, `@{`, `~`, `^`, `:`, spaces); `path` must be relative without `..`. Anything else is 400 `bad_name`; an unknown commit is 404 `not_found`.
+
+Settings gain `git_write_enabled` (default false; nothing uses it yet) and `git_base` (`default` \| `develop` \| `upstream`, invalid → 400 `invalid_git_base`).

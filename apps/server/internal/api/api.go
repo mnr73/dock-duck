@@ -13,6 +13,7 @@ import (
 	"dockduck/internal/dockercli"
 	"dockduck/internal/events"
 	"dockduck/internal/files"
+	"dockduck/internal/gitrepo"
 	"dockduck/internal/jobs"
 	"dockduck/internal/packages"
 	"dockduck/internal/ports"
@@ -47,6 +48,7 @@ type Deps struct {
 	Registries *registries.Service // docker login/logout and the signed-in list
 	Updater    *updater.Updater    // GitHub release check and in-place update; nil = off
 	Packages   *packages.Service   // repositories and their scripts; nil = no /packages routes
+	Git        *gitrepo.Service    // git repositories under the roots; nil = no /git routes
 	Restart    func()              // asks the process to restart after an update
 	// SystemTerminal overrides native-terminal detection (tests).
 	SystemTerminal func() *terminal.SystemTerminal
