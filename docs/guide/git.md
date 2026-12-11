@@ -21,8 +21,9 @@ do not own.
   you click **Fetch**.
 - <kbd>Alt</kbd>+<kbd>K</kbd> lists repositories too (type `git` and a name).
 
-Under the current branch each row says how many local branches the repository has
-and how many of them have commits to push or to pull (hover for their names).
+Next to the current branch each row shows, as icons, how many local branches the
+repository has and how many of them have commits to push (↑) or to pull (↓); hover
+for their names.
 
 ## Repository page
 

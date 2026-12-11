@@ -97,7 +97,7 @@ html[data-density="compact"] tbody td {
 /* Git tab: the overview table and the branch list share their column layouts */
 .dd-git-cols {
     grid-template-columns:
-        minmax(170px, 1fr) 150px 76px 84px minmax(220px, 2.2fr)
+        minmax(170px, 1fr) 176px 76px 84px minmax(220px, 2.2fr)
         minmax(96px, 0.6fr) 136px;
 }
 .dd-branch-cols {

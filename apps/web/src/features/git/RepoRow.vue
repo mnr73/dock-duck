@@ -156,11 +156,11 @@ const relPath = computed(() => {
     <span
       role="cell"
       class="flex min-w-0"
-      :class="compact ? 'items-center gap-1.5' : 'flex-col items-start'"
+      :class="compact ? 'items-center gap-2.5' : 'flex-col items-start'"
     >
       <span
         :title="branchTip"
-        class="inline-flex h-[22px] max-w-full items-center gap-1.5 rounded-[5px] border px-[7px] font-mono text-[11.5px]"
+        class="inline-flex h-[22px] max-w-full min-w-0 items-center gap-1.5 rounded-[5px] border px-[7px] font-mono text-[11.5px]"
         :class="
           r.detached
             ? 'border-warn/40 bg-warn/10 text-warn-fg'
@@ -172,30 +172,29 @@ const relPath = computed(() => {
       </span>
       <span
         v-if="r.branches > 1 || toPush.length || toPull.length"
-        class="flex shrink-0 items-center gap-1.5 font-mono text-[11px]"
-        :class="compact ? '' : 'mt-0.5'"
+        class="flex shrink-0 items-center gap-2 font-mono text-[11px] leading-none"
+        :class="compact ? '' : 'mt-1'"
       >
         <span
           v-if="r.branches > 1"
-          class="text-muted"
+          class="flex items-center gap-0.5 text-muted"
           :title="`${r.branches} local branches${r.branches_local_only ? ` · ${r.branches_local_only} never pushed` : ''}`"
-          >{{ compact ? `${r.branches}⎇` : `${r.branches} branches` }}</span
+          :aria-label="`${r.branches} local branches`"
+          ><IconBranch class="size-3" />{{ r.branches }}</span
         >
         <span
           v-if="toPush.length"
-          class="text-ok-fg"
-          :title="`Branches with commits to push:\n${syncList(toPush, 'ahead')}`"
-          >{{
-            compact ? `⎇${toPush.length}↑` : `${toPush.length} to push`
-          }}</span
+          class="flex items-center gap-0.5 text-ok-fg"
+          :title="`${toPush.length} ${toPush.length === 1 ? 'branch has' : 'branches have'} commits to push:\n${syncList(toPush, 'ahead')}`"
+          :aria-label="`${toPush.length} branches with commits to push`"
+          ><IconGitPush class="size-3" />{{ toPush.length }}</span
         >
         <span
           v-if="toPull.length"
-          class="text-info-fg"
-          :title="`Branches with commits to pull:\n${syncList(toPull, 'behind')}`"
-          >{{
-            compact ? `⎇${toPull.length}↓` : `${toPull.length} to pull`
-          }}</span
+          class="flex items-center gap-0.5 text-info-fg"
+          :title="`${toPull.length} ${toPull.length === 1 ? 'branch has' : 'branches have'} commits to pull:\n${syncList(toPull, 'behind')}`"
+          :aria-label="`${toPull.length} branches with commits to pull`"
+          ><IconGitPull class="size-3" />{{ toPull.length }}</span
         >
       </span>
     </span>
