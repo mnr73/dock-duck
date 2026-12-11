@@ -115,3 +115,38 @@ html[data-density="compact"] tbody td {
     background: hsl(var(--h) 80% 70% / 0.18);
     color: hsl(var(--h) 70% 68%);
 }
+
+/* history graph: eight lane colours that read on dark and light */
+.dd-lane-0 {
+    --lane: #f2b94b;
+}
+.dd-lane-1 {
+    --lane: #4f8ff7;
+}
+.dd-lane-2 {
+    --lane: #45c46b;
+}
+.dd-lane-3 {
+    --lane: #c77dff;
+}
+.dd-lane-4 {
+    --lane: #f0699a;
+}
+.dd-lane-5 {
+    --lane: #2ec4c4;
+}
+.dd-lane-6 {
+    --lane: #7cc46b;
+}
+.dd-lane-7 {
+    --lane: #9aa5b8;
+}
+
+/* commit list columns: graph | refs + subject | author | date | hash */
+.dd-hist-cols {
+    grid-template-columns: var(--graph-w) minmax(0, 1fr) 22px 76px 64px;
+}
+/* commit detail key/value block */
+.dd-kv {
+    grid-template-columns: 74px minmax(0, 1fr);
+}

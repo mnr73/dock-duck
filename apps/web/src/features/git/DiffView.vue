@@ -23,15 +23,21 @@ const props = defineProps<{
   /** which hunk actions to offer; empty = read-only */
   actions?: ("stage" | "unstage" | "discard")[];
   busy?: boolean;
+  /** narrow panels (commit detail): always unified, no file header */
+  compact?: boolean;
 }>();
 const emit = defineEmits<{
   hunk: [index: number, action: "stage" | "unstage" | "discard"];
 }>();
 
-const layout = useStorage<"split" | "unified">(
+const stored = useStorage<"split" | "unified">(
   "dockduck.git.diffLayout",
   "split",
 );
+const layout = computed({
+  get: () => (props.compact ? "unified" : stored.value),
+  set: (v: "split" | "unified") => (stored.value = v),
+});
 const parsed = computed(() => parseDiff(props.diff.patch));
 const name = computed(() => splitPath(props.diff.path));
 const opened = ref(new Set<string>());
@@ -93,6 +99,7 @@ const markBg = (l: DiffLine) => (l.kind === "add" ? "bg-ok/30" : "bg-err/30");
 <template>
   <section aria-label="Diff" class="flex min-h-0 flex-1 flex-col bg-app">
     <div
+      v-if="!compact"
       class="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2"
     >
       <span class="min-w-0 truncate font-mono text-[12px] text-muted"

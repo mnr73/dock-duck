@@ -11,6 +11,7 @@ import {
     initials,
     matchesRepo,
     noUpstream,
+    refChips,
     repoTone,
     shortAgo,
     sortRepos,
@@ -215,5 +216,42 @@ describe("helpers", () => {
             ),
         ).toBe(true);
         expect(matchesRepo(clean, "nothing-like-this")).toBe(false);
+    });
+});
+
+describe("ref chips", () => {
+    const L = (name: string) => ({ kind: "local" as const, name });
+    const R = (name: string) => ({ kind: "remote" as const, name });
+    it("HEAD and the current branch are one chip, in sync with its remote", () => {
+        const r = refChips(
+            [{ kind: "head", name: "HEAD" }, L("main"), R("origin/main")],
+            "main",
+        );
+        expect(r.chips).toEqual([
+            { kind: "head", name: "HEAD", synced: "origin/main" },
+        ]);
+    });
+    it("a local branch and its remote twin are one chip; a lone remote stays", () => {
+        const r = refChips(
+            [L("develop"), R("origin/develop"), R("origin/feat/x")],
+            "main",
+        );
+        expect(r.chips).toEqual([
+            { kind: "local", name: "develop", synced: "origin/develop" },
+            { kind: "remote", name: "origin/feat/x" },
+        ]);
+    });
+    it("past the limit the rest are counted", () => {
+        const r = refChips(
+            [L("a"), L("b"), L("c"), L("d"), { kind: "tag", name: "v1" }],
+            "",
+            3,
+        );
+        expect(r.chips.map((c) => c.name)).toEqual(["a", "b", "c"]);
+        expect(r.more).toEqual(["d", "v1"]);
+    });
+    it("a detached HEAD is its own chip", () => {
+        const r = refChips([{ kind: "head", name: "HEAD" }, L("main")], "");
+        expect(r.chips.map((c) => c.kind)).toEqual(["head", "local"]);
     });
 });

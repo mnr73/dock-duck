@@ -72,6 +72,9 @@ export { default as IconService } from "~icons/lucide/box";
 export { default as IconContainer } from "~icons/lucide/container";
 /** Packages workspace: repositories and their scripts */
 export { default as IconBranch } from "~icons/lucide/git-branch";
+export { default as IconCompare } from "~icons/lucide/git-compare-arrows";
+export { default as IconLocate } from "~icons/lucide/locate-fixed";
+export { default as IconTag } from "~icons/lucide/tag";
 export { default as IconPackages } from "~icons/lucide/package";
 /** Databases workspace (not built yet) */
 export { default as IconDatabases } from "~icons/lucide/database";

@@ -43,6 +43,10 @@ Reads are always allowed. Every write answers `403 git_read_only` until `PUT /ap
 | `GET /git` | every repository: branch, upstream ↑↓, changes, last commit, state |
 | `GET /git/{repo}` | one repository: changes, branches, stashes, remotes |
 | `GET /git/{repo}/diff?kind=unstaged\|staged\|untracked&path=…` | one file's diff with its `digest` |
+| `GET /git/{repo}/log?skip=&limit=&rev=&remotes=0` | a page of history (topological, stashes left out) with parents and refs |
+| `GET /git/{repo}/search?q=&rev=&remotes=0` | `{hashes, truncated}`: commits whose message or author contains `q` (literal, case-insensitive) or whose hash starts with it, in graph order |
+| `GET /git/{repo}/commits/{sha}` | one commit with body, committer and changed files |
+| `GET /git/{repo}/compare?from=&to=` | commits in `to` not in `from`, files changed since the merge base |
 | `GET /git/{repo}/identity` | `user.name` / `user.email` git commits with |
 | `POST /git/{repo}/stage` / `unstage` | `{paths: [...]}` or `{all: true}` |
 | `POST /git/{repo}/discard` | `{paths, confirm: true}`; an untracked file is deleted |

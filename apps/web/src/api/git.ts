@@ -1,11 +1,15 @@
 import { api } from "./client";
 import type {
+    GitCommitDetail,
+    GitComparison,
     GitDiff,
     GitDiffKind,
     GitIdentity,
+    GitLogPage,
     GitOverview,
     GitRepo,
     GitRepoDetail,
+    GitSearchResult,
     GitWriteAnswer,
     TerminalInfo,
 } from "./types";
@@ -25,6 +29,34 @@ export const gitApi = {
     ) =>
         api.get<GitDiff>(
             `${repo(id)}/diff?${new URLSearchParams({ kind, path, ...extra })}`,
+        ),
+    log: (
+        id: string,
+        o: { skip: number; limit: number; rev?: string; remotes: boolean },
+    ) =>
+        api.get<GitLogPage>(
+            `${repo(id)}/log?${new URLSearchParams({
+                skip: String(o.skip),
+                limit: String(o.limit),
+                ...(o.rev ? { rev: o.rev } : {}),
+                ...(o.remotes ? {} : { remotes: "0" }),
+            })}`,
+        ),
+    search: (id: string, q: string, o: { rev?: string; remotes: boolean }) =>
+        api.get<GitSearchResult>(
+            `${repo(id)}/search?${new URLSearchParams({
+                q,
+                ...(o.rev ? { rev: o.rev } : {}),
+                ...(o.remotes ? {} : { remotes: "0" }),
+            })}`,
+        ),
+    show: (id: string, sha: string) =>
+        api.get<GitCommitDetail>(
+            `${repo(id)}/commits/${encodeURIComponent(sha)}`,
+        ),
+    compare: (id: string, from: string, to: string) =>
+        api.get<GitComparison>(
+            `${repo(id)}/compare?${new URLSearchParams({ from, to })}`,
         ),
     identity: (id: string) => api.get<GitIdentity>(`${repo(id)}/identity`),
 

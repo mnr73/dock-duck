@@ -243,6 +243,16 @@ export function useCommands(): ComputedRef<Command[]> {
                 keywords: [r.dir, r.branch, "git"],
                 run: go(`/git/${r.id}`),
             });
+        for (const r of git.repos)
+            out.push({
+                id: `git-history-${r.id}`,
+                title: `${r.name}: history`,
+                hint: "commit graph",
+                group: "Git repositories",
+                icon: IconGit,
+                keywords: [r.dir, "log", "graph", "commits", "git"],
+                run: go(`/git/${r.id}?tab=history`),
+            });
 
         out.push({
             id: "rescan",

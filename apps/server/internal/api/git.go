@@ -168,6 +168,21 @@ func (h *dockerHandlers) gitLog(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, page)
 }
 
+func (h *dockerHandlers) gitSearch(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.gitRepo(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	res, err := h.Git.Git.Search(r.Context(), f.Dir, q.Get("q"), q.Get("rev"), q.Get("remotes") == "0")
+	if err != nil {
+		gitFail(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	WriteJSON(w, http.StatusOK, res)
+}
+
 func (h *dockerHandlers) gitCommit(w http.ResponseWriter, r *http.Request) {
 	f, ok := h.gitRepo(w, r)
 	if !ok {

@@ -165,6 +165,7 @@ func TestAHostileRepositoryConfigRunsNothing(t *testing.T) {
 		"log":      func() error { _, err := g.Log(c, dir, LogOptions{}); return err },
 		"log file": func() error { _, err := g.Log(c, dir, LogOptions{Path: "a.txt"}); return err },
 		"show":     func() error { _, err := g.Show(c, dir, head); return err },
+		"search":   func() error { _, err := g.Search(c, dir, "second", "", false); return err },
 		"branches": func() error { _, _, err := g.Branches(c, dir, BaseDefault); return err },
 		"tags":     func() error { _, err := g.Tags(c, dir); return err },
 		"stashes":  func() error { _, err := g.Stashes(c, dir); return err },

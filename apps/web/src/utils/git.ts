@@ -258,3 +258,52 @@ export function matchesRepo(r: GitRepo, q: string): boolean {
         .toLowerCase()
         .includes(t);
 }
+
+/** A ref chip of the history graph: a local branch and its remote twin become one. */
+export interface RefChip {
+    kind: "head" | "local" | "remote" | "tag";
+    name: string;
+    /** the remote branch at the same commit (shown as ⇄) */
+    synced?: string;
+}
+
+/**
+ * The chips of one commit: `HEAD` and the current branch are one chip, a local
+ * branch and `origin/<same name>` at the same commit are one chip, and past `max`
+ * the rest are only counted.
+ */
+export function refChips(
+    refs: { kind: RefChip["kind"]; name: string }[],
+    current: string,
+    max = 3,
+): { chips: RefChip[]; more: string[] } {
+    const locals = new Set(
+        refs.filter((r) => r.kind === "local").map((r) => r.name),
+    );
+    const synced = new Map<string, string>();
+    for (const r of refs) {
+        if (r.kind !== "remote") continue;
+        const local = r.name.slice(r.name.indexOf("/") + 1);
+        if (locals.has(local) && !synced.has(local)) synced.set(local, r.name);
+    }
+    const twins = new Set(synced.values());
+    const head = refs.some((r) => r.kind === "head");
+    const chips: RefChip[] = [];
+    for (const r of refs) {
+        if (r.kind === "remote" && twins.has(r.name)) continue;
+        if (head && r.kind === "local" && r.name === current) continue;
+        const chip: RefChip = { kind: r.kind, name: r.name };
+        const twin =
+            r.kind === "head"
+                ? synced.get(current)
+                : r.kind === "local"
+                  ? synced.get(r.name)
+                  : undefined;
+        if (twin) chip.synced = twin;
+        chips.push(chip);
+    }
+    return {
+        chips: chips.slice(0, max),
+        more: chips.slice(max).map((x) => x.name),
+    };
+}

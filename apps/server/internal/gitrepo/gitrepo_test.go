@@ -464,3 +464,63 @@ func TestDiscoverFindsNestedRepositoriesAndSkipsDependencies(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchMessageAuthorAndHash(t *testing.T) {
+	g := testGit(t)
+	c := ctx(t)
+	dir := newRepo(t, filepath.Join(t.TempDir(), "r"))
+	commitFile(t, dir, "a1.txt", "1\n", "Fix invoice rounding")
+	gitT(t, dir, "commit", "-q", "--allow-empty", "--author", "Sara Karimi <sara@example.com>", "-m", "Add wallet ledger")
+	commitFile(t, dir, "a2.txt", "2\n", "Refactor totals (.*) regex chars")
+	gitT(t, dir, "stash", "list") // no stash; refs/stash must never matter
+	all, _ := g.Log(c, dir, LogOptions{})
+
+	byMsg, err := g.Search(c, dir, "INVOICE", "", false)
+	if err != nil || len(byMsg.Hashes) != 1 {
+		t.Fatalf("message, case-insensitive: %v %+v", err, byMsg)
+	}
+	byAuthor, _ := g.Search(c, dir, "sara@example", "", false)
+	if len(byAuthor.Hashes) != 1 || byAuthor.Hashes[0] != all.Commits[1].Hash {
+		t.Errorf("author: %+v", byAuthor)
+	}
+	// literal, not a regular expression
+	lit, _ := g.Search(c, dir, "(.*)", "", false)
+	if len(lit.Hashes) != 1 || lit.Hashes[0] != all.Commits[0].Hash {
+		t.Errorf("literal: %+v", lit)
+	}
+	h := all.Commits[2].Hash
+	byHash, _ := g.Search(c, dir, h[:8], "", false)
+	if len(byHash.Hashes) != 1 || byHash.Hashes[0] != h {
+		t.Errorf("hash prefix: %+v", byHash)
+	}
+	// message OR author, in graph order (newest first)
+	both, _ := g.Search(c, dir, "a", "", false)
+	if len(both.Hashes) < 3 || both.Hashes[0] != all.Commits[0].Hash {
+		t.Errorf("order: %+v", both)
+	}
+	if none, _ := g.Search(c, dir, "nothing-like-this", "", false); len(none.Hashes) != 0 {
+		t.Errorf("no match: %+v", none)
+	}
+	for _, bad := range []string{"", "a\nb", strings.Repeat("x", 201)} {
+		if _, err := g.Search(c, dir, bad, "", false); err != ErrBadName {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if _, err := g.Search(c, dir, "x", "--all", false); err != ErrBadName {
+		t.Errorf("an option as rev: %v", err)
+	}
+}
+
+func TestLogLeavesStashesOut(t *testing.T) {
+	g := testGit(t)
+	c := ctx(t)
+	dir := newRepo(t, filepath.Join(t.TempDir(), "r"))
+	write(t, filepath.Join(dir, "a.txt"), "dirty\n")
+	gitT(t, dir, "stash", "-q")
+	page, _ := g.Log(c, dir, LogOptions{})
+	for _, cm := range page.Commits {
+		if strings.Contains(cm.Subject, "WIP on") || strings.HasPrefix(cm.Subject, "index on") {
+			t.Errorf("a stash commit in the graph: %q", cm.Subject)
+		}
+	}
+}

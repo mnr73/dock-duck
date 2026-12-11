@@ -100,7 +100,8 @@ func (g Git) Log(ctx context.Context, dir string, o LogOptions) (LogPage, error)
 	case o.NoRemotes:
 		args = append(args, "--branches", "--tags", "HEAD")
 	default:
-		args = append(args, "--all")
+		// a stash is two odd commits (index and work tree), not history
+		args = append(args, "--exclude=refs/stash", "--all")
 	}
 	args = append(args, "--")
 	if o.Path != "" {

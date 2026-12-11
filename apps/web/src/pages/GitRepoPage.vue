@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from "vue";
 
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import { useIntervalFn, useWindowFocus, whenever } from "@vueuse/core";
 
 import Spinner from "@/components/ui/Spinner.vue";
 
 import ChangesPanel from "@/features/git/ChangesPanel.vue";
+import HistoryPanel from "@/features/git/HistoryPanel.vue";
 import RepoHeader from "@/features/git/RepoHeader.vue";
 
 import { errorMessage } from "@/api/client";
@@ -18,6 +19,7 @@ import { useSystemStore } from "@/stores/system";
 import { shortAgo } from "@/utils/git";
 
 const route = useRoute();
+const router = useRouter();
 const system = useSystemStore();
 const git = useGitStore();
 const id = computed(() => String(route.params.repo ?? ""));
@@ -66,8 +68,19 @@ useIntervalFn(() => {
 }, 15_000);
 whenever(useWindowFocus(), () => void load());
 
-type Tab = "changes" | "branches" | "stashes" | "remotes";
-const tab = ref<Tab>("changes");
+type Tab = "changes" | "history" | "branches" | "stashes" | "remotes";
+const TABS: Tab[] = ["changes", "history", "branches", "stashes", "remotes"];
+// the tab lives in the URL (?tab=history): it survives a reload and can be linked
+const tab = computed<Tab>({
+  get: () => {
+    const t = String(route.query.tab ?? "");
+    return (TABS as string[]).includes(t) ? (t as Tab) : "changes";
+  },
+  set: (t) =>
+    void router.replace({
+      query: { ...route.query, tab: t === "changes" ? undefined : t },
+    }),
+});
 const d = computed(() => detail.value);
 const changeTotal = computed(() => {
   const c = d.value?.changes;
@@ -80,6 +93,7 @@ const changeTotal = computed(() => {
 });
 const tabs = computed(() => [
   { id: "changes" as const, label: "Changes", n: changeTotal.value },
+  { id: "history" as const, label: "History", n: null },
   {
     id: "branches" as const,
     label: "Branches",
@@ -101,7 +115,7 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
 </script>
 
 <template>
-  <div class="flex min-h-full flex-1 flex-col">
+  <div class="flex h-full min-h-0 flex-1 flex-col">
     <p
       v-if="error && !d"
       class="m-4 rounded-md border border-danger-line bg-danger-bg p-3 text-[12.5px] text-err-fg"
@@ -142,6 +156,7 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
         >
           {{ t.label }}
           <span
+            v-if="t.n !== null"
             class="font-mono text-[11px]"
             :class="tab === t.id ? 'text-accent-text' : 'text-dim'"
             >{{ t.n }}</span
@@ -150,7 +165,8 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
         <span
           class="ml-auto self-center pr-2 font-mono text-[11px] text-dim"
           title="Commits reachable from HEAD"
-          >{{ d.commits.toLocaleString() }} commits</span
+          >{{ d.commits.toLocaleString() }}
+          {{ d.commits === 1 ? "commit" : "commits" }}</span
         >
       </nav>
 
@@ -162,6 +178,12 @@ const remote = computed(() => d.value?.branches.filter((b) => b.remote) ?? []);
           :write-enabled="d.write_enabled"
           @updated="applyWrite"
           @reload="load"
+        />
+
+        <HistoryPanel
+          v-else-if="tab === 'history'"
+          :repo="d.repo"
+          :branches="d.branches"
         />
 
         <section v-else-if="tab === 'branches'" class="max-w-[1000px] p-4">

@@ -541,3 +541,49 @@ export interface GitIdentity {
     email: string;
     scope: string;
 }
+
+export interface GitRef {
+    kind: "head" | "local" | "remote" | "tag";
+    name: string;
+}
+
+export interface GitLogCommit extends GitCommit {
+    parents: string[];
+    refs: GitRef[];
+}
+
+export interface GitLogPage {
+    commits: GitLogCommit[];
+    more: boolean;
+}
+
+export interface GitFileStat {
+    path: string;
+    orig?: string;
+    status: string;
+    /** -1 for a binary file */
+    added: number;
+    removed: number;
+}
+
+export interface GitCommitDetail extends GitLogCommit {
+    body: string;
+    committer: string;
+    commit_time: number;
+    files: GitFileStat[];
+}
+
+export interface GitComparison {
+    from: string;
+    to: string;
+    ahead: number;
+    behind: number;
+    commits: GitCommit[];
+    files: GitFileStat[];
+    merge_base: string;
+}
+
+export interface GitSearchResult {
+    hashes: string[];
+    truncated: boolean;
+}
