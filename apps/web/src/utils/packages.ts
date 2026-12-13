@@ -6,7 +6,13 @@ import type {
     TerminalInfo,
 } from "@/api/types";
 
-import { type MatchParts, matchParts } from "./search";
+import {
+    type MatchParts,
+    PATH_RANK,
+    folderHit,
+    matchParts,
+    plain,
+} from "./search";
 
 /** The colour a tool gets in chips, group headers and the sidebar (from the design). */
 export const TOOL_COLORS: Record<string, string> = {
@@ -115,6 +121,8 @@ export interface PackageHit {
     parts: MatchParts;
     /** "laravel-erp › pnpm", or the folder for a repository */
     crumb: string;
+    /** set when the match is in the folder (crumb), not in the name */
+    crumbParts?: MatchParts;
     to: string;
     /** scripts only: what Run/Stop acts on */
     script?: FlatScript;
@@ -155,7 +163,24 @@ export function searchPackages(
 
     for (const repo of repos) {
         if (tool && !repo.tools.includes(tool)) continue;
+        const dir = short(repo.dir);
         const parts = matchParts(repo.name, query);
+        const inDir = parts ? null : matchParts(dir, query);
+        if (inDir)
+            // the folder matched ("mnrt" finds back in ~/prj/mnrtech/back): after the names
+            repoHits.push({
+                rank: PATH_RANK + rank(dir, q),
+                hit: {
+                    key: `r/${repo.id}`,
+                    group: "Repositories",
+                    title: repo.name,
+                    parts: plain(repo.name),
+                    crumb: dir,
+                    crumbParts: inDir,
+                    to: scriptRoute(repo.id),
+                    color: "",
+                },
+            });
         if (parts)
             repoHits.push({
                 rank: rank(repo.name, q),
@@ -164,7 +189,7 @@ export function searchPackages(
                     group: "Repositories",
                     title: repo.name,
                     parts,
-                    crumb: short(repo.dir),
+                    crumb: dir,
                     to: scriptRoute(repo.id),
                     color: "",
                 },
@@ -174,15 +199,27 @@ export function searchPackages(
         if (tool && f.tool.id !== tool) continue;
         const text = f.script.label || f.script.name;
         const parts = matchParts(text, query);
-        if (!parts) continue;
+        const crumb = `${f.repo.name}${f.unit.rel === "." ? "" : ` · ${f.unit.rel}`} › ${f.tool.label}`;
+        // the name, else the repository's folder (shown after the crumb)
+        let inDir: MatchParts | null = null;
+        let crumbText = crumb;
+        if (!parts) {
+            const h = folderHit(crumb, short(f.repo.dir), query);
+            if (!h) continue;
+            crumbText = h.crumb;
+            inDir = h.crumbParts;
+        }
         scriptHits.push({
-            rank: rank(text, q),
+            rank: parts
+                ? rank(text, q)
+                : PATH_RANK + rank(short(f.repo.dir), q),
             hit: {
                 key: `s/${refKey(f.ref)}`,
                 group: "Scripts",
                 title: text,
-                parts,
-                crumb: `${f.repo.name}${f.unit.rel === "." ? "" : ` · ${f.unit.rel}`} › ${f.tool.label}`,
+                parts: parts ?? plain(text),
+                crumb: crumbText,
+                ...(inDir ? { crumbParts: inDir } : {}),
                 to: scriptRoute(f.repo.id, f.ref),
                 script: f,
                 color: toolColor(f.tool.id),

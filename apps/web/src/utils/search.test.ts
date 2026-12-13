@@ -7,7 +7,7 @@ import type {
     ServiceInfo,
 } from "@/api/types";
 
-import { GROUP_LIMIT, buildResults, matchParts } from "./search";
+import { GROUP_LIMIT, buildResults, folderHit, matchParts } from "./search";
 
 const project = (id: string, name: string): ProjectSummary => ({
     id,
@@ -164,5 +164,68 @@ describe("buildResults with two projects of the same name", () => {
             "megabin",
             "megabin · mnr/megabin",
         ]);
+    });
+});
+
+describe("buildResults matches folders too", () => {
+    const back: ProjectSummary = {
+        ...project("b", "back"),
+        dir: "/home/me/prj/mnrtech/back",
+    };
+    const other = project("o", "mnrtech-site");
+    const details = {
+        b: detail(back, [service("app", [container("c1", "back-app-1")])]),
+    };
+    it("finds a project and its services by a folder in the path, after name matches", () => {
+        const g = buildResults("mnrt", [back, other], details, short);
+        const projects = g.find((x) => x.title === "Projects")!;
+        expect(projects.items.map((i) => i.title)).toEqual([
+            "mnrtech-site",
+            "back",
+        ]);
+        const viaDir = projects.items[1]!;
+        expect(viaDir.parts).toEqual({ pre: "back", hit: "", post: "" });
+        expect(viaDir.crumbParts).toEqual({
+            pre: "~/prj/",
+            hit: "mnrt",
+            post: "ech/back",
+        });
+        const services = g.find((x) => x.title === "Services")!;
+        expect(services.items[0]!.title).toBe("app");
+        // only the folder from the matching segment on: it stays visible when narrow
+        expect(services.items[0]!.crumb).toBe("back · mnrtech/back");
+        expect(services.items[0]!.crumbParts!.hit).toBe("mnrt");
+        // containers are named after their project already: no folder search
+        expect(g.find((x) => x.title === "Containers")).toBeUndefined();
+    });
+    it("a name match is not marked in the folder", () => {
+        const g = buildResults("back", [back], details, short);
+        const p = g.find((x) => x.title === "Projects")!.items[0]!;
+        expect(p.parts.hit).toBe("back");
+        expect(p.crumbParts).toBeUndefined();
+    });
+});
+
+describe("folderHit", () => {
+    it("marks the crumb when it already shows the match", () => {
+        expect(
+            folderHit(
+                "mnrtech-next · back › npm",
+                "~/prj/mnrtech-next",
+                "mnrt",
+            ),
+        ).toEqual({
+            crumb: "mnrtech-next · back › npm",
+            crumbParts: { pre: "", hit: "mnrt", post: "ech-next · back › npm" },
+        });
+    });
+    it("else adds the folder from the matching segment on", () => {
+        expect(
+            folderHit("back", "~/prj/mnr/mnrtech-next/back", "next"),
+        ).toEqual({
+            crumb: "back · mnrtech-next/back",
+            crumbParts: { pre: "back · mnrtech-", hit: "next", post: "/back" },
+        });
+        expect(folderHit("back", "~/prj/x", "zzz")).toBeNull();
     });
 });

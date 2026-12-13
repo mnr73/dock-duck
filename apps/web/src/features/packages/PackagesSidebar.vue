@@ -245,7 +245,15 @@ function toggleChip(id: string) {
               }}</mark
               >{{ h.parts.post }}</span
             >
-            <span class="truncate text-[11px] text-dim">{{ h.crumb }}</span>
+            <span class="truncate text-[11px] text-dim"
+              ><template v-if="h.crumbParts"
+                >{{ h.crumbParts.pre
+                }}<mark class="rounded-sm bg-accent/70 text-accent-fg">{{
+                  h.crumbParts.hit
+                }}</mark
+                >{{ h.crumbParts.post }}</template
+              ><template v-else>{{ h.crumb }}</template></span
+            >
           </span>
           <RunButton
             v-if="h.script"

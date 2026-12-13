@@ -168,7 +168,8 @@ describe("searchPackages", () => {
     });
     it("finds repositories and lists them first", () => {
         const g = searchPackages("dock", repos, short);
-        expect(g.map((x) => x.title)).toEqual(["Repositories"]);
+        // its scripts come too: they live in ~/dock-duck
+        expect(g.map((x) => x.title)).toEqual(["Repositories", "Scripts"]);
         expect(g[0]!.items[0]).toMatchObject({
             title: "dock-duck",
             crumb: "~/dock-duck",
@@ -287,5 +288,36 @@ describe("misc", () => {
             isLongRunning(session({ started: "2026-01-01T10:04:30Z" }), now),
         ).toBe(false);
         expect(isLongRunning(session({ state: "exited" }), now)).toBe(false);
+    });
+});
+
+describe("searchPackages matches folders too", () => {
+    const inMnr: PackageRepo = {
+        ...repos[0]!,
+        id: "m",
+        name: "back",
+        dir: "/home/me/prj/mnrtech/back",
+    };
+    it("finds a repository and its scripts by a folder in the path, after names", () => {
+        const g = searchPackages("mnrt", [inMnr], (p) =>
+            p.replace("/home/me", "~"),
+        );
+        const r = g.find((x) => x.title === "Repositories")!.items[0]!;
+        expect(r.title).toBe("back");
+        expect(r.parts.hit).toBe("");
+        expect(r.crumbParts).toEqual({
+            pre: "~/prj/",
+            hit: "mnrt",
+            post: "ech/back",
+        });
+        const s = g.find((x) => x.title === "Scripts")!;
+        expect(s.count).toBeGreaterThan(0);
+        expect(s.items[0]!.crumb).toContain("mnrtech/back");
+        expect(s.items[0]!.crumbParts!.hit).toBe("mnrt");
+    });
+    it("ranks name matches before folder matches", () => {
+        const named: PackageRepo = { ...repos[1]!, id: "n", name: "mnrtech" };
+        const g = searchPackages("mnrt", [inMnr, named], short);
+        expect(g[0]!.items.map((i) => i.title)).toEqual(["mnrtech", "back"]);
     });
 });

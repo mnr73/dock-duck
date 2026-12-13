@@ -177,7 +177,15 @@ const label = computed(() =>
               }}</mark
               >{{ it.parts.post }}</span
             >
-            <span class="truncate text-[11px] text-dim">{{ it.crumb }}</span>
+            <span class="truncate text-[11px] text-dim"
+              ><template v-if="it.crumbParts"
+                >{{ it.crumbParts.pre
+                }}<mark class="rounded-sm bg-accent/70 text-accent-fg">{{
+                  it.crumbParts.hit
+                }}</mark
+                >{{ it.crumbParts.post }}</template
+              ><template v-else>{{ it.crumb }}</template></span
+            >
           </span>
         </div>
         <p
