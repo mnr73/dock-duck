@@ -243,3 +243,22 @@ commit's **Compare with HEAD**) compares any two revisions: branches, tags, comm
 - **Files** has two modes: **Since split** (three dots, like a pull request: what the
   target changed since it left the base) and **Direct** (two dots: the two trees as
   they are, changes on both sides). Click a file for its diff.
+
+## Remotes
+
+The **Remotes** tab lists each remote with the URL git fetches from and, when it is
+different, the URL it pushes to. **Add remote** and **Edit…** set the name, the URL
+and — with **Push somewhere else** — a separate push URL (`remote.<name>.pushurl`):
+pull from one server, push to another. Renaming keeps the branches' upstreams;
+**Remove…** asks for the name typed back. Accepted are ssh (`git@host:path`,
+`ssh://…`), `https://` and local paths; a password or token in a URL is refused (use
+ssh or a credential helper).
+
+### "My ssh remote turned into https"
+
+Usually nothing changed the remote: a `url.<base>.insteadOf` rule in a git config
+(often `~/.gitconfig`, sometimes added by a tool) rewrites the URL every time git
+uses it, so `git remote -v` prints https although ssh is stored. DockDuck shows
+**Stored as …** under such a remote, and Edit starts from the stored URL. Find the
+rule with `git config --show-origin --get-regexp 'url\..*'` and remove it there.
+

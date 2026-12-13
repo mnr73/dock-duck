@@ -547,6 +547,11 @@ type Remote struct {
 	URL  string `json:"url"`
 	// Push is the push URL when it differs from URL.
 	Push string `json:"push,omitempty"`
+	// Stored*: the URLs as written in .git/config, when git uses others because a
+	// url.<base>.insteadOf / pushInsteadOf rule rewrites them (why an ssh remote
+	// can show up as https). Empty when nothing is rewritten.
+	StoredURL  string `json:"stored_url,omitempty"`
+	StoredPush string `json:"stored_push,omitempty"`
 }
 
 // Remotes lists the remotes.
@@ -583,6 +588,23 @@ func (g Git) Remotes(ctx context.Context, dir string) ([]Remote, error) {
 		r := byName[n]
 		if r.Push == r.URL {
 			r.Push = ""
+		}
+		if fetch, push, err := g.RawRemoteURLs(ctx, dir, n); err == nil {
+			if fetch != "" && fetch != r.URL {
+				r.StoredURL = fetch
+			}
+			stored := fetch
+			if len(push) > 0 {
+				stored = push[0]
+			}
+			if eff := r.Push; eff == "" {
+				eff = r.URL
+				if stored != "" && stored != eff && (len(push) > 0 || r.StoredURL == "") {
+					r.StoredPush = stored
+				}
+			} else if stored != "" && stored != eff {
+				r.StoredPush = stored
+			}
 		}
 		list = append(list, *r)
 	}

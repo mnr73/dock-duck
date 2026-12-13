@@ -18,7 +18,7 @@ func opsFail(w http.ResponseWriter, err error) {
 		WriteError(w, http.StatusConflict, "dirty", "you have uncommitted changes: stash them, take them along, or commit first")
 	case errors.Is(err, gitrepo.ErrNotMerged):
 		WriteError(w, http.StatusConflict, "not_merged", err.Error())
-	case errors.Is(err, gitrepo.ErrBranchExists), errors.Is(err, gitrepo.ErrTagExists):
+	case errors.Is(err, gitrepo.ErrBranchExists), errors.Is(err, gitrepo.ErrTagExists), errors.Is(err, gitrepo.ErrRemoteExists):
 		WriteError(w, http.StatusConflict, "exists", err.Error())
 	case errors.Is(err, gitrepo.ErrNoUpstream), errors.Is(err, gitrepo.ErrNoRemote),
 		errors.Is(err, gitrepo.ErrDetached), errors.Is(err, gitrepo.ErrNothingInProgress):
@@ -234,6 +234,78 @@ func (h *dockerHandlers) gitTagDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.afterOp(w, r)
+}
+
+func (h *dockerHandlers) gitRemoteAdd(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.gitRepo(w, r)
+	if !ok {
+		return
+	}
+	var b gitrepo.RemoteEdit
+	if !decode(w, r, &b) {
+		return
+	}
+	if err := h.Git.AddRemote(r.Context(), f, b); err != nil {
+		remoteFail(w, err)
+		return
+	}
+	h.afterOp(w, r)
+}
+
+func (h *dockerHandlers) gitRemoteEdit(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.gitRepo(w, r)
+	if !ok {
+		return
+	}
+	var b struct {
+		Name string `json:"name"`
+		gitrepo.RemoteEdit
+		NewName string `json:"new_name"`
+	}
+	if !decode(w, r, &b) {
+		return
+	}
+	e := b.RemoteEdit
+	e.Name = b.NewName
+	if e.Name == "" {
+		e.Name = b.Name
+	}
+	if err := h.Git.EditRemote(r.Context(), f, b.Name, e); err != nil {
+		remoteFail(w, err)
+		return
+	}
+	h.afterOp(w, r)
+}
+
+func (h *dockerHandlers) gitRemoteRemove(w http.ResponseWriter, r *http.Request) {
+	f, ok := h.gitRepo(w, r)
+	if !ok {
+		return
+	}
+	var b struct {
+		Name    string `json:"name"`
+		Confirm string `json:"confirm"`
+	}
+	if !decode(w, r, &b) {
+		return
+	}
+	if b.Confirm != b.Name {
+		WriteError(w, http.StatusConflict, "confirm", "type the remote name to remove it")
+		return
+	}
+	if err := h.Git.RemoveRemote(r.Context(), f, b.Name); err != nil {
+		remoteFail(w, err)
+		return
+	}
+	h.afterOp(w, r)
+}
+
+func remoteFail(w http.ResponseWriter, err error) {
+	if errors.Is(err, gitrepo.ErrBadURL) {
+		WriteError(w, http.StatusBadRequest, "bad_url", err.Error())
+		return
+	}
+	opsFail(w, err)
 }
 
 // gitRun starts a long command (fetch, pull, push, merge, rebase, continue, shell)

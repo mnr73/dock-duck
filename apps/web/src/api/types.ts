@@ -512,8 +512,14 @@ export interface GitStash {
 
 export interface GitRemote {
     name: string;
+    /** the URL git uses for fetch/pull (after url.*.insteadOf rules) */
     url: string;
+    /** the URL git uses for push, when it differs */
     push?: string;
+    /** as written in .git/config, when a rule makes git use `url` instead */
+    stored_url?: string;
+    /** as written, when a rule makes git push somewhere else */
+    stored_push?: string;
 }
 
 export interface GitRepoDetail {

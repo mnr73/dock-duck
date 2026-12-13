@@ -314,3 +314,34 @@ func get(h http.Handler, path string) *httptest.ResponseRecorder {
 	h.ServeHTTP(rec, localReq("GET", path, nil))
 	return rec
 }
+
+func TestGitRemotesAPI(t *testing.T) {
+	h, _, _, app := gitWriteEnv(t)
+	base := "/api/v1/git/" + config.RootID(app)
+	for _, p := range []string{"/remotes", "/remotes/edit", "/remotes/remove"} {
+		if rec := post(h, base+p, `{}`); rec.Code != http.StatusForbidden {
+			t.Errorf("%s with changes off: %d", p, rec.Code)
+		}
+	}
+	_ = put(h, `{"git_write_enabled":true}`)
+	if rec := post(h, base+"/remotes", `{"name":"origin","url":"git@github.com:me/x.git","push":"ssh://git@git.example.com:2424/me/x.git"}`); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"push":"ssh://git@git.example.com:2424/me/x.git"`) {
+		t.Fatalf("add: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/remotes", `{"name":"origin","url":"git@github.com:me/y.git"}`); rec.Code != http.StatusConflict {
+		t.Errorf("dup: %d", rec.Code)
+	}
+	if rec := post(h, base+"/remotes", `{"name":"x","url":"ext::sh -c id"}`); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "bad_url") {
+		t.Errorf("ext: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/remotes/edit", `{"name":"origin","new_name":"gh","url":"https://github.com/me/x.git","push":""}`); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"name":"gh"`) || strings.Contains(rec.Body.String(), `"push":"ssh`) {
+		t.Errorf("edit: %d %s", rec.Code, rec.Body)
+	}
+	if rec := post(h, base+"/remotes/remove", `{"name":"gh","confirm":"g"}`); rec.Code != http.StatusConflict {
+		t.Errorf("wrong typed name: %d", rec.Code)
+	}
+	if rec := post(h, base+"/remotes/remove", `{"name":"gh","confirm":"gh"}`); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"remotes":[]`) {
+		t.Errorf("remove: %d %s", rec.Code, rec.Body)
+	}
+}

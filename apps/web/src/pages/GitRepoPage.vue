@@ -13,6 +13,7 @@ import ChangesPanel from "@/features/git/ChangesPanel.vue";
 import FilesPanel from "@/features/git/FilesPanel.vue";
 import HistoryPanel from "@/features/git/HistoryPanel.vue";
 import OpsPanel from "@/features/git/OpsPanel.vue";
+import RemotesPanel from "@/features/git/RemotesPanel.vue";
 import RepoHeader from "@/features/git/RepoHeader.vue";
 import StashesPanel from "@/features/git/StashesPanel.vue";
 import TagsPanel from "@/features/git/TagsPanel.vue";
@@ -315,32 +316,13 @@ function applyDetail(x: GitRepoDetail) {
           @updated="applyDetail"
         />
 
-        <section v-else class="max-w-[900px] p-4">
-          <p v-if="!d.remotes.length" class="py-10 text-center text-muted">
-            No remotes.
-          </p>
-          <ul v-else class="rounded-lg border border-line">
-            <li
-              v-for="rm in d.remotes"
-              :key="rm.name"
-              class="flex min-h-10 flex-wrap items-center gap-x-3 border-b border-line/60 px-3 py-2 last:border-b-0"
-            >
-              <span class="font-mono text-[12px] font-semibold">{{
-                rm.name
-              }}</span>
-              <span
-                class="min-w-0 truncate font-mono text-[11.5px] text-muted"
-                >{{ rm.url }}</span
-              >
-              <span v-if="rm.push" class="font-mono text-[11px] text-dim"
-                >push: {{ rm.push }}</span
-              >
-            </li>
-          </ul>
-          <p class="mt-2 text-[12px] text-dim">
-            A password or token in a URL is shown as ***.
-          </p>
-        </section>
+        <RemotesPanel
+          v-else
+          :repo="d.repo"
+          :remotes="d.remotes"
+          :write-enabled="d.write_enabled"
+          @updated="applyDetail"
+        />
       </div>
       <p class="sr-only" aria-live="polite">{{ system.short(d.repo.dir) }}</p>
       <OpsPanel :repo="d.repo" @finished="load" />

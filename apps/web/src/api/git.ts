@@ -134,6 +134,18 @@ export const gitApi = {
             amend,
             ...size,
         }),
+    addRemote: (id: string, name: string, url: string, push = "") =>
+        api.post<GitRepoDetail>(`${repo(id)}/remotes`, { name, url, push }),
+    editRemote: (
+        id: string,
+        name: string,
+        e: { new_name: string; url: string; push: string },
+    ) => api.post<GitRepoDetail>(`${repo(id)}/remotes/edit`, { name, ...e }),
+    removeRemote: (id: string, name: string, confirm: string) =>
+        api.post<GitRepoDetail>(`${repo(id)}/remotes/remove`, {
+            name,
+            confirm,
+        }),
     createTag: (id: string, name: string, at = "", message = "") =>
         api.post<GitRepoDetail>(`${repo(id)}/tags`, { name, at, message }),
     deleteTag: (id: string, name: string, confirm: string) =>
