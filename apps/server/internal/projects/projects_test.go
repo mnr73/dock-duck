@@ -72,3 +72,31 @@ func TestListMerge(t *testing.T) {
 		t.Errorf("ext: %+v", p)
 	}
 }
+
+// Containers created from docker-compose.yml, file since renamed to compose.yml:
+// Docker still reports the old path; the project must use the file that exists.
+func TestListPrefersScannedFilesWhenDockersAreGone(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "app")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "compose.yml"), []byte("services: {}"), 0o644)
+	st, _ := config.Open(filepath.Join(t.TempDir(), "c.json"))
+	_ = st.Update(func(c *config.Config) error { c.Roots = []config.Root{{ID: "r", Path: root}}; return nil })
+
+	ls := `[{"Name":"app","Status":"exited(4)","ConfigFiles":"` + filepath.Join(dir, "docker-compose.yml") + `"}]`
+	r := dockercli.RunnerFunc(func(_ context.Context, a ...string) ([]byte, error) { return []byte(ls), nil })
+	got, err := (&Service{Docker: r, Store: st}).List(context.Background(), "default")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if p := got[0]; len(p.Files) != 1 || p.Files[0] != filepath.Join(dir, "compose.yml") || p.Total != 4 || !p.DockerName {
+		t.Errorf("stale docker path won: %+v", p)
+	}
+
+	// docker's files still there (e.g. a -f set): they win
+	_ = os.WriteFile(filepath.Join(dir, "docker-compose.yml"), []byte("services: {}"), 0o644)
+	got, _ = (&Service{Docker: r, Store: st}).List(context.Background(), "default")
+	if p := got[0]; p.Files[0] != filepath.Join(dir, "docker-compose.yml") {
+		t.Errorf("existing docker files must be kept: %+v", p.Files)
+	}
+}

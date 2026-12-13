@@ -4,6 +4,7 @@ package projects
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -108,7 +109,13 @@ func (s *Service) List(ctx context.Context, ctxName string) ([]Project, error) {
 		if e, ok := byDir[f.Dir]; ok {
 			used[f.Dir] = true
 			p.Name, p.DockerName = e.Name, true
-			p.Files = splitFiles(e.ConfigFiles)
+			// Docker remembers the files the containers were created with. Keep them
+			// (they may be a -f set the scan cannot know) unless one is gone: a
+			// renamed docker-compose.yml → compose.yml would otherwise leave the
+			// project pointing at a file that no longer exists.
+			if files := splitFiles(e.ConfigFiles); allExist(files) {
+				p.Files = files
+			}
 			p.Running, p.Total, p.Status = parseStatus(e.Status)
 		} else if ls != nil {
 			p.Status = "stopped"
@@ -159,6 +166,16 @@ var nonName = regexp.MustCompile(`[^a-z0-9_-]`)
 // DefaultName mimics Compose's default project name for a directory.
 func DefaultName(dir string) string {
 	return strings.TrimLeft(nonName.ReplaceAllString(strings.ToLower(filepath.Base(dir)), ""), "_-")
+}
+
+// allExist: every path is a file that is there now.
+func allExist(files []string) bool {
+	for _, f := range files {
+		if st, err := os.Stat(f); err != nil || st.IsDir() {
+			return false
+		}
+	}
+	return len(files) > 0
 }
 
 func splitFiles(s string) []string {
