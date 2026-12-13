@@ -544,69 +544,76 @@ func (g Git) Stashes(ctx context.Context, dir string) ([]Stash, error) {
 // Remote is a configured remote, with any credentials in its URL masked.
 type Remote struct {
 	Name string `json:"name"`
-	URL  string `json:"url"`
-	// Push is the push URL when it differs from URL.
-	Push string `json:"push,omitempty"`
-	// Stored*: the URLs as written in .git/config, when git uses others because a
-	// url.<base>.insteadOf / pushInsteadOf rule rewrites them (why an ssh remote
-	// can show up as https). Empty when nothing is rewritten.
-	StoredURL  string `json:"stored_url,omitempty"`
-	StoredPush string `json:"stored_push,omitempty"`
+	// URL is what git fetches and pulls from (after url.*.insteadOf rules).
+	URL string `json:"url"`
+	// StoredURL: the URL as written in .git/config, when a url.<base>.insteadOf
+	// rule makes git use another one (why an ssh remote can show up as https).
+	StoredURL string `json:"stored_url,omitempty"`
+	// Push lists where `git push` goes, in order, when that is not just URL: one
+	// or more remote.<name>.pushurl (git pushes to every one of them), or URL
+	// rewritten by a pushInsteadOf rule. Empty: push goes to URL.
+	Push []PushURL `json:"push"`
+}
+
+// PushURL is one push destination.
+type PushURL struct {
+	URL string `json:"url"`
+	// Stored: as written in .git/config, when a rewrite rule changes it.
+	Stored string `json:"stored,omitempty"`
 }
 
 // Remotes lists the remotes.
 func (g Git) Remotes(ctx context.Context, dir string) ([]Remote, error) {
-	out, err := g.read(ctx, dir, nil, []string{"remote", "-v"})
+	out, err := g.read(ctx, dir, nil, []string{"remote"})
 	if err != nil {
 		return nil, err
 	}
-	byName := map[string]*Remote{}
-	var order []string
-	for _, line := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
-		f := strings.Fields(line)
-		if len(f) < 3 {
-			continue
-		}
-		r, ok := byName[f[0]]
-		if !ok {
-			r = &Remote{Name: f[0]}
-			byName[f[0]] = r
-			order = append(order, f[0])
-		}
-		u := MaskURL(f[1])
-		switch f[2] {
-		case "(fetch)":
-			r.URL = u
-		case "(push)":
-			if u != r.URL {
-				r.Push = u
+	list := []Remote{}
+	for _, name := range strings.Fields(string(out)) {
+		r := Remote{Name: name, Push: []PushURL{}}
+		lines := func(args ...string) []string {
+			b, err := g.read(ctx, dir, nil, args, 1, 2)
+			if err != nil {
+				return nil
 			}
-		}
-	}
-	list := make([]Remote, 0, len(order))
-	for _, n := range order {
-		r := byName[n]
-		if r.Push == r.URL {
-			r.Push = ""
-		}
-		if fetch, push, err := g.RawRemoteURLs(ctx, dir, n); err == nil {
-			if fetch != "" && fetch != r.URL {
-				r.StoredURL = fetch
-			}
-			stored := fetch
-			if len(push) > 0 {
-				stored = push[0]
-			}
-			if eff := r.Push; eff == "" {
-				eff = r.URL
-				if stored != "" && stored != eff && (len(push) > 0 || r.StoredURL == "") {
-					r.StoredPush = stored
+			var l []string
+			for _, x := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+				if x = strings.TrimSpace(x); x != "" {
+					l = append(l, MaskURL(x))
 				}
-			} else if stored != "" && stored != eff {
-				r.StoredPush = stored
 			}
+			return l
 		}
-		list = append(list, *r)
+		fetch := lines("remote", "get-url", "--all", "--", name)
+		pushes := lines("remote", "get-url", "--push", "--all", "--", name)
+		storedFetch, storedPush, _ := g.RawRemoteURLs(ctx, dir, name)
+		if len(fetch) > 0 {
+			r.URL = fetch[0]
+		}
+		if storedFetch != "" && storedFetch != r.URL {
+			r.StoredURL = storedFetch
+		}
+		switch {
+		case len(storedPush) > 0:
+			// every pushurl, matched to what git really uses by position
+			for i, st := range storedPush {
+				p := PushURL{URL: st}
+				if i < len(pushes) {
+					p.URL = pushes[i]
+				}
+				if st != p.URL {
+					p.Stored = st
+				}
+				r.Push = append(r.Push, p)
+			}
+			if len(r.Push) == 1 && r.Push[0].URL == r.URL && r.Push[0].Stored == "" {
+				r.Push = []PushURL{} // a pushurl equal to the URL changes nothing
+			}
+		case len(pushes) > 0 && pushes[0] != r.URL:
+			// no pushurl, but pushInsteadOf rewrites the URL for push
+			r.Push = []PushURL{{URL: pushes[0], Stored: storedFetch}}
+		}
+		list = append(list, r)
 	}
 	return list, nil
 }

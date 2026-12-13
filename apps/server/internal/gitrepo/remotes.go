@@ -72,25 +72,41 @@ func (g Git) validRemoteName(ctx context.Context, dir, name string) bool {
 	return err == nil
 }
 
-// RemoteEdit is a remote as the user sets it: one URL for fetch/pull and, when
-// Push is not empty and differs, another one for push (remote.<name>.pushurl).
+// RemoteEdit is a remote as the user sets it: one URL for fetch/pull and the push
+// URLs (remote.<name>.pushurl, git pushes to every one in turn). No push URLs, or
+// only the URL itself: push goes to the URL.
 type RemoteEdit struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
-	Push string `json:"push"`
+	Name string   `json:"name"`
+	URL  string   `json:"url"`
+	Push []string `json:"push"`
 }
 
+// maxPushURLs: more is a mistake, not a setup.
+const maxPushURLs = 10
+
 func (s *Service) checkEdit(ctx context.Context, f Found, e *RemoteEdit) error {
-	e.URL, e.Push = strings.TrimSpace(e.URL), strings.TrimSpace(e.Push)
+	e.URL = strings.TrimSpace(e.URL)
 	if !s.Git.validRemoteName(ctx, f.Dir, e.Name) {
 		return ErrBadName
 	}
-	if !validRemoteURL(e.URL) || (e.Push != "" && !validRemoteURL(e.Push)) {
+	if !validRemoteURL(e.URL) || len(e.Push) > maxPushURLs {
 		return ErrBadURL
 	}
-	if e.Push == e.URL {
-		e.Push = ""
+	var push []string
+	for _, p := range e.Push {
+		p = strings.TrimSpace(p)
+		if p == "" || slices.Contains(push, p) {
+			continue
+		}
+		if !validRemoteURL(p) {
+			return ErrBadURL
+		}
+		push = append(push, p)
 	}
+	if len(push) == 1 && push[0] == e.URL {
+		push = nil
+	}
+	e.Push = push
 	return nil
 }
 
@@ -112,14 +128,24 @@ func (s *Service) AddRemote(ctx context.Context, f Found, e RemoteEdit) error {
 	if _, err := s.Git.write(ctx, f.Dir, s.userPath(ctx), nil, "remote", "add", "--", e.Name, e.URL); err != nil {
 		return err
 	}
-	if e.Push != "" {
-		_, err = s.Git.write(ctx, f.Dir, s.userPath(ctx), nil, "remote", "set-url", "--push", "--", e.Name, e.Push)
-	}
-	return err
+	return s.setPushURLs(ctx, f, e.Name, e.Push)
 }
 
-// EditRemote sets a remote's URLs, and its name when NewName differs. An empty
-// Push removes a separate push URL (push goes to URL again).
+// setPushURLs replaces every remote.<name>.pushurl with list (none: push to the URL).
+func (s *Service) setPushURLs(ctx context.Context, f Found, name string, list []string) error {
+	if err := s.Git.unsetAll(ctx, f.Dir, s.userPath(ctx), "remote."+name+".pushurl"); err != nil {
+		return err
+	}
+	for _, p := range list {
+		if _, err := s.Git.write(ctx, f.Dir, s.userPath(ctx), nil, "config", "--local", "--add", "remote."+name+".pushurl", p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// EditRemote sets a remote's URLs, and its name when e.Name differs. Push replaces
+// every push URL; empty: push goes to the URL again.
 func (s *Service) EditRemote(ctx context.Context, f Found, name string, e RemoteEdit) error {
 	if !owned(f.Dir) {
 		return ErrNotOwned
@@ -143,21 +169,11 @@ func (s *Service) EditRemote(ctx context.Context, f Found, name string, e Remote
 			return err
 		}
 	}
-	w := func(args ...string) error {
-		_, err := s.Git.write(ctx, f.Dir, s.userPath(ctx), nil, args...)
+	if _, err := s.Git.write(ctx, f.Dir, s.userPath(ctx), nil, "remote", "set-url", "--", e.Name, e.URL); err != nil {
 		return err
 	}
-	// every pushurl first: git remote set-url --push only edits the first one
-	if err := s.Git.unsetAll(ctx, f.Dir, s.userPath(ctx), "remote."+e.Name+".pushurl"); err != nil {
-		return err
-	}
-	if err := w("remote", "set-url", "--", e.Name, e.URL); err != nil {
-		return err
-	}
-	if e.Push != "" {
-		return w("config", "--local", "--add", "remote."+e.Name+".pushurl", e.Push)
-	}
-	return nil
+	// git remote set-url --push edits only the first pushurl: replace them all
+	return s.setPushURLs(ctx, f, e.Name, e.Push)
 }
 
 // RemoveRemote removes a remote and its remote-tracking branches. The caller sends

@@ -248,8 +248,10 @@ commit's **Compare with HEAD**) compares any two revisions: branches, tags, comm
 
 The **Remotes** tab lists each remote with the URL git fetches from and, when it is
 different, the URL it pushes to. **Add remote** and **Edit…** set the name, the URL
-and — with **Push somewhere else** — a separate push URL (`remote.<name>.pushurl`):
-pull from one server, push to another. Renaming keeps the branches' upstreams;
+and — with **Push somewhere else** — one or more push URLs (`remote.<name>.pushurl`):
+pull from one server, push to another, or push to several (git pushes to each in
+order, e.g. GitHub and a company server; put the fetch URL in the list too if push
+should still go there). Renaming keeps the branches' upstreams;
 **Remove…** asks for the name typed back. Accepted are ssh (`git@host:path`,
 `ssh://…`), `https://` and local paths; a password or token in a URL is refused (use
 ssh or a credential helper).

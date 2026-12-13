@@ -324,8 +324,8 @@ func TestGitRemotesAPI(t *testing.T) {
 		}
 	}
 	_ = put(h, `{"git_write_enabled":true}`)
-	if rec := post(h, base+"/remotes", `{"name":"origin","url":"git@github.com:me/x.git","push":"ssh://git@git.example.com:2424/me/x.git"}`); rec.Code != http.StatusOK ||
-		!strings.Contains(rec.Body.String(), `"push":"ssh://git@git.example.com:2424/me/x.git"`) {
+	if rec := post(h, base+"/remotes", `{"name":"origin","url":"git@github.com:me/x.git","push":["git@github.com:me/x.git","ssh://git@git.example.com:2424/me/x.git"]}`); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"push":[{"url":"git@github.com:me/x.git"},{"url":"ssh://git@git.example.com:2424/me/x.git"}]`) {
 		t.Fatalf("add: %d %s", rec.Code, rec.Body)
 	}
 	if rec := post(h, base+"/remotes", `{"name":"origin","url":"git@github.com:me/y.git"}`); rec.Code != http.StatusConflict {
@@ -334,8 +334,8 @@ func TestGitRemotesAPI(t *testing.T) {
 	if rec := post(h, base+"/remotes", `{"name":"x","url":"ext::sh -c id"}`); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "bad_url") {
 		t.Errorf("ext: %d %s", rec.Code, rec.Body)
 	}
-	if rec := post(h, base+"/remotes/edit", `{"name":"origin","new_name":"gh","url":"https://github.com/me/x.git","push":""}`); rec.Code != http.StatusOK ||
-		!strings.Contains(rec.Body.String(), `"name":"gh"`) || strings.Contains(rec.Body.String(), `"push":"ssh`) {
+	if rec := post(h, base+"/remotes/edit", `{"name":"origin","new_name":"gh","url":"https://github.com/me/x.git","push":[]}`); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"name":"gh"`) || !strings.Contains(rec.Body.String(), `"push":[]`) {
 		t.Errorf("edit: %d %s", rec.Code, rec.Body)
 	}
 	if rec := post(h, base+"/remotes/remove", `{"name":"gh","confirm":"g"}`); rec.Code != http.StatusConflict {

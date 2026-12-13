@@ -67,8 +67,8 @@ Reads are always allowed. Every write answers `403 git_read_only` until `PUT /ap
 | `POST /git/{repo}/reset` | `{sha, mode: soft\|mixed\|hard, confirm}`; `sha` is a whole hash; `hard` needs `confirm` = its first 7 characters (409 `confirm`) |
 | `POST /git/{repo}/tags` | `{name, at?, message?}`: a tag at a commit or HEAD (annotated with a message) |
 | `POST /git/{repo}/tags/delete` | `{name, confirm}`: deletes a local tag, the name typed back |
-| `POST /git/{repo}/remotes` | `{name, url, push?}`: adds a remote; `push` is a separate push URL |
-| `POST /git/{repo}/remotes/edit` | `{name, new_name?, url, push}`: rename, set the URL and the push URL |
+| `POST /git/{repo}/remotes` | `{name, url, push?: []}`: adds a remote; `push` lists push URLs (git pushes to each) |
+| `POST /git/{repo}/remotes/edit` | `{name, new_name?, url, push: []}`: rename, set the URL and the push URLs |
 | `POST /git/{repo}/remotes/remove` | `{name, confirm}`: removes a remote, the name typed back |
 | `POST /git/{repo}/abort` | ends the merge / rebase / cherry-pick / revert in progress |
 | `POST /git/{repo}/run/{op}` | `op` = `fetch`, `pull`, `push`, `push-tag`, `delete-remote-tag`, `merge`, `rebase`, `continue`, `cherry-pick`, `revert`, `shell`; body `{rebase?, force?, follow_tags?, rev?, remote?, tag?, mode?, message?, cols?, rows?}` (merge `mode`: `ff-only`, `no-ff`, `squash`); 201 with a session; 409 `already_running`, `dirty`; 422 `cannot_run` (no upstream, no remote, detached, nothing in progress) |

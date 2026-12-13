@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 
 import { toast } from "vue-sonner";
 
-import { IconAdd, IconMore } from "@/icons";
+import { IconAdd, IconClose, IconMore } from "@/icons";
 
 import Btn from "@/components/ui/Btn.vue";
 import Menu, { type MenuItem } from "@/components/ui/Menu.vue";
@@ -14,8 +14,9 @@ import type { GitRemote, GitRepo, GitRepoDetail } from "@/api/types";
 import { useGitOpsStore } from "@/stores/gitOps";
 
 /**
- * Remotes: add one, edit its URL (and a separate push URL: pull from one place,
- * push to another), rename, remove (the name typed back). When a
+ * Remotes: add one, edit its URL and its push URLs (pull from one place, push to
+ * one or more others: git pushes to every push URL in turn), rename, remove (the
+ * name typed back). When a
  * url.<base>.insteadOf rule in a git config makes git use another URL than the one
  * stored, both are shown: that is how an ssh remote ends up used as https.
  */
@@ -34,13 +35,13 @@ const lockTip = "Turn on changes in Settings → Git";
 const editing = ref<string | null>(null); // a remote's name, or "" for a new one
 const name = ref("");
 const url = ref("");
-const push = ref("");
+const pushes = ref<string[]>([]);
 const separatePush = ref(false);
 function openAdd() {
   editing.value = "";
   name.value = props.remotes.length ? "" : "origin";
   url.value = "";
-  push.value = "";
+  pushes.value = [""];
   separatePush.value = false;
 }
 function openEdit(r: GitRemote) {
@@ -48,17 +49,31 @@ function openEdit(r: GitRemote) {
   name.value = r.name;
   // start from what is stored, not from what a rewrite rule turned it into
   url.value = r.stored_url || r.url;
-  const p = r.stored_push || r.push || "";
-  push.value = p;
-  separatePush.value = !!p && p !== url.value;
+  pushes.value = r.push.map((p) => p.stored || p.url);
+  separatePush.value = pushes.value.length > 0;
+  if (!pushes.value.length) pushes.value = [""];
 }
+function addPush() {
+  // the usual second one is the fetch URL itself ("push to both")
+  pushes.value.push(pushes.value.includes(url.value) ? "" : url.value);
+}
+function removePush(i: number) {
+  pushes.value.splice(i, 1);
+  if (!pushes.value.length) {
+    pushes.value = [""];
+    separatePush.value = false;
+  }
+}
+const pushList = computed(() =>
+  separatePush.value ? pushes.value.map((p) => p.trim()).filter(Boolean) : [],
+);
 const masked = computed(
-  () => url.value.includes("***") || push.value.includes("***"),
+  () =>
+    url.value.includes("***") || pushList.value.some((p) => p.includes("***")),
 );
 async function save() {
   if (busy.value || editing.value === null) return;
   busy.value = true;
-  const p = separatePush.value ? push.value.trim() : "";
   try {
     const d =
       editing.value === ""
@@ -66,12 +81,12 @@ async function save() {
             props.repo.id,
             name.value.trim(),
             url.value.trim(),
-            p,
+            pushList.value,
           )
         : await gitApi.editRemote(props.repo.id, editing.value, {
             new_name: name.value.trim(),
             url: url.value.trim(),
-            push: p,
+            push: pushList.value,
           });
     emit("updated", d);
     toast.success(
@@ -200,19 +215,56 @@ const kind = (u: string) =>
         />
         Push somewhere else
         <span class="text-[11.5px] text-dim"
-          >(remote.{{ name || "…" }}.pushurl: pull from the URL above, push
-          here)</span
+          >(remote.{{ name || "…" }}.pushurl: pull from the URL above, push to
+          these)</span
         >
       </label>
-      <label v-if="separatePush" class="flex flex-col gap-1">
-        <span class="text-[12px] font-semibold text-muted">Push URL</span>
-        <input
-          v-model="push"
-          aria-label="Push URL"
-          placeholder="ssh://git@git.example.com:2424/you/repo.git"
-          class="h-8 rounded-md border border-line-strong bg-app px-2.5 font-mono text-[12.5px]"
-        />
-      </label>
+      <div v-if="separatePush" class="flex flex-col gap-1.5">
+        <span class="text-[12px] font-semibold text-muted"
+          >Push URLs
+          <span class="font-normal"
+            >— git push goes to each, in this order</span
+          ></span
+        >
+        <div
+          v-for="(_, i) in pushes"
+          :key="i"
+          class="flex items-center gap-1.5"
+        >
+          <span class="w-4 text-right font-mono text-[11px] text-dim">{{
+            i + 1
+          }}</span>
+          <input
+            v-model="pushes[i]"
+            :aria-label="`Push URL ${i + 1}`"
+            placeholder="ssh://git@git.example.com:2424/you/repo.git"
+            class="h-8 min-w-0 flex-1 rounded-md border border-line-strong bg-app px-2.5 font-mono text-[12.5px]"
+          />
+          <button
+            type="button"
+            :aria-label="`Remove push URL ${i + 1}`"
+            title="Remove"
+            class="grid size-7 place-items-center rounded text-muted hover:bg-hover hover:text-err-fg"
+            @click="removePush(i)"
+          >
+            <IconClose class="size-3.5" />
+          </button>
+        </div>
+        <button
+          type="button"
+          class="ml-5 self-start text-[12px] text-accent-text hover:underline"
+          :disabled="pushes.length >= 10"
+          @click="addPush"
+        >
+          + Add a push URL
+        </button>
+        <p
+          v-if="pushList.length > 1 && !pushList.includes(url.trim())"
+          class="ml-5 text-[11.5px] text-dim"
+        >
+          The URL above is not in the list: push will not go there.
+        </p>
+      </div>
       <p v-if="masked" class="text-[12px] text-warn-fg">
         This URL has a hidden password or token (***): type the whole URL again,
         or better, switch to ssh or a credential helper. A token in a URL is not
@@ -233,7 +285,7 @@ const kind = (u: string) =>
             busy ||
             !name.trim() ||
             !url.trim() ||
-            (separatePush && !push.trim())
+            (separatePush && !pushList.length)
           "
           >{{ editing ? "Save" : "Add remote" }}</Btn
         >
@@ -259,7 +311,7 @@ const kind = (u: string) =>
           <div class="flex min-w-0 flex-1 flex-col gap-1 text-[12px]">
             <div class="flex min-w-0 items-baseline gap-2">
               <span class="w-11 shrink-0 text-[11px] text-dim">{{
-                rm.push ? "fetch" : "url"
+                rm.push.length ? "fetch" : "url"
               }}</span>
               <span
                 class="rounded border border-line px-1 text-[10.5px] text-muted"
@@ -280,26 +332,33 @@ const kind = (u: string) =>
               <code class="font-mono">url.*.insteadOf</code> rule in your git
               config makes git use the URL above.
             </p>
-            <div v-if="rm.push" class="flex min-w-0 items-baseline gap-2">
-              <span class="w-11 shrink-0 text-[11px] text-dim">push</span>
-              <span
-                class="rounded border border-line px-1 text-[10.5px] text-muted"
-                >{{ kind(rm.push) }}</span
-              >
-              <span
-                class="min-w-0 truncate font-mono text-muted"
-                :title="rm.push"
-                >{{ rm.push }}</span
-              >
-            </div>
+            <template v-for="(p, i) in rm.push" :key="i">
+              <div class="flex min-w-0 items-baseline gap-2">
+                <span class="w-11 shrink-0 text-[11px] text-dim">{{
+                  rm.push.length > 1 ? `push ${i + 1}` : "push"
+                }}</span>
+                <span
+                  class="rounded border border-line px-1 text-[10.5px] text-muted"
+                  >{{ kind(p.url) }}</span
+                >
+                <span
+                  class="min-w-0 truncate font-mono text-muted"
+                  :title="p.url"
+                  >{{ p.url }}</span
+                >
+              </div>
+              <p v-if="p.stored" class="ml-[52px] text-[11.5px] text-warn-fg">
+                Stored as <code class="font-mono">{{ p.stored }}</code>; a
+                <code class="font-mono">url.*.pushInsteadOf</code> or
+                <code class="font-mono">insteadOf</code> rule rewrites it.
+              </p>
+            </template>
             <p
-              v-if="rm.stored_push"
-              class="ml-[52px] text-[11.5px] text-warn-fg"
+              v-if="rm.push.length > 1"
+              class="ml-[52px] text-[11.5px] text-dim"
             >
-              Push stored as
-              <code class="font-mono">{{ rm.stored_push }}</code>; a
-              <code class="font-mono">url.*.pushInsteadOf</code> or
-              <code class="font-mono">insteadOf</code> rule rewrites it.
+              git push goes to all {{ rm.push.length }}; pull and fetch only
+              from the first line.
             </p>
           </div>
           <Menu :items="menu(rm)" align="end">

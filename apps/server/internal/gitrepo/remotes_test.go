@@ -2,6 +2,7 @@ package gitrepo
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -46,24 +47,24 @@ func TestAddEditRenameRemoveRemote(t *testing.T) {
 	}
 
 	// a separate push URL
-	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: bare, Push: "git@github.com:me/mirror.git"}); err != nil {
+	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: bare, Push: []string{"git@github.com:me/mirror.git"}}); err != nil {
 		t.Fatal(err)
 	}
 	if cfg("remote.origin.url") != bare || cfg("remote.origin.pushurl") != "git@github.com:me/mirror.git" {
 		t.Fatalf("urls: %q %q", cfg("remote.origin.url"), cfg("remote.origin.pushurl"))
 	}
 	rs, _ := g.Remotes(c, dir)
-	if len(rs) != 1 || rs[0].URL != bare || rs[0].Push != "git@github.com:me/mirror.git" {
+	if len(rs) != 1 || rs[0].URL != bare || len(rs[0].Push) != 1 || rs[0].Push[0].URL != "git@github.com:me/mirror.git" {
 		t.Fatalf("listed: %+v", rs)
 	}
 	// edit again: still one pushurl; same as URL → removed
-	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: bare, Push: "git@github.com:me/other.git"}); err != nil {
+	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: bare, Push: []string{"git@github.com:me/other.git"}}); err != nil {
 		t.Fatal(err)
 	}
 	if cfg("remote.origin.pushurl") != "git@github.com:me/other.git" {
 		t.Fatalf("pushurl after edit: %q", cfg("remote.origin.pushurl"))
 	}
-	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: bare, Push: bare}); err != nil {
+	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: bare, Push: []string{bare}}); err != nil {
 		t.Fatal(err)
 	}
 	if cfg("remote.origin.pushurl") != "" {
@@ -85,7 +86,7 @@ func TestAddEditRenameRemoveRemote(t *testing.T) {
 		}
 	}
 	for _, e := range []RemoteEdit{
-		{Name: "evil", URL: "ext::sh -c id"}, {Name: "evil", URL: bare, Push: "--receive-pack=x"},
+		{Name: "evil", URL: "ext::sh -c id"}, {Name: "evil", URL: bare, Push: []string{bare + "2", "--receive-pack=x"}},
 		{Name: "evil", URL: "https://tok@github.com/x.git"},
 	} {
 		if err := svc.AddRemote(c, f, e); !errors.Is(err, ErrBadURL) {
@@ -136,13 +137,59 @@ func TestRemotesShowInsteadOfRewrite(t *testing.T) {
 	gitT(t, dir, "config", "--local", "--unset", "url.https://github.com/.insteadOf")
 	gitT(t, dir, "config", "--local", "url.https://github.com/.pushInsteadOf", "git@github.com:")
 	rs, _ = svc.Git.Remotes(c, dir)
-	if r := rs[0]; r.URL != "git@github.com:me/x.git" || r.Push != "https://github.com/me/x.git" || r.StoredURL != "" || r.StoredPush != "git@github.com:me/x.git" {
+	if r := rs[0]; r.URL != "git@github.com:me/x.git" || len(r.Push) != 1 || r.Push[0].URL != "https://github.com/me/x.git" || r.StoredURL != "" || r.Push[0].Stored != "git@github.com:me/x.git" {
 		t.Errorf("push rewrite: %+v", r)
 	}
 	// nothing rewritten: no stored fields
 	gitT(t, dir, "config", "--local", "--unset", "url.https://github.com/.pushInsteadOf")
 	rs, _ = svc.Git.Remotes(c, dir)
-	if r := rs[0]; r.StoredURL != "" || r.StoredPush != "" {
+	if r := rs[0]; r.StoredURL != "" || len(r.Push) != 0 {
 		t.Errorf("no rewrite: %+v", r)
+	}
+}
+
+// Two push URLs (push goes to both, like mirroring to GitHub and a company server):
+// both are listed and an edit keeps both.
+func TestRemoteWithTwoPushURLs(t *testing.T) {
+	svc, f, dir, bare := withRemote(t)
+	c := ctx(t)
+	gh, work := "git@github.com:me/pay.git", "ssh://git@git.example.com:2424/it/pay.git"
+	gitT(t, dir, "remote", "set-url", "origin", gh)
+	gitT(t, dir, "config", "--add", "remote.origin.pushurl", gh)
+	gitT(t, dir, "config", "--add", "remote.origin.pushurl", work)
+	rs, err := svc.Git.Remotes(c, dir)
+	if err != nil || len(rs) != 1 {
+		t.Fatal(rs, err)
+	}
+	if r := rs[0]; r.URL != gh || len(r.Push) != 2 || r.Push[0].URL != gh || r.Push[1].URL != work {
+		t.Fatalf("both push URLs: %+v", r)
+	}
+	// rename the second, keep the first: still two, in order
+	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: gh, Push: []string{gh, bare}}); err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Fields(gitT(t, dir, "config", "--get-all", "remote.origin.pushurl"))
+	if len(got) != 2 || got[0] != gh || got[1] != bare {
+		t.Fatalf("pushurls: %v", got)
+	}
+	// a real push through OpSpec reaches every push URL
+	second := filepath.Join(t.TempDir(), "second.git")
+	gitT(t, dir, "init", "-q", "--bare", "-b", "main", second)
+	if err := svc.EditRemote(c, f, "origin", RemoteEdit{Name: "origin", URL: bare, Push: []string{bare, second}}); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, dir, "commit", "-q", "--allow-empty", "-m", "to both")
+	cmd, err := svc.OpSpec(c, f, OpPush, OpOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(t, cmd); err != nil {
+		t.Fatalf("push: %v %s", err, out)
+	}
+	head := strings.TrimSpace(gitT(t, dir, "rev-parse", "HEAD"))
+	for _, b := range []string{bare, second} {
+		if h := strings.TrimSpace(gitT(t, b, "rev-parse", "main")); h != head {
+			t.Errorf("%s did not get the push: %s", b, h)
+		}
 	}
 }
