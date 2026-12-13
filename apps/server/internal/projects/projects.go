@@ -104,16 +104,23 @@ func (s *Service) List(ctx context.Context, ctxName string) ([]Project, error) {
 	var out []Project
 	used := map[string]bool{}
 	for _, f := range scan {
+		// the files may have changed since the scan (COMPOSE_FILE added to .env, a
+		// file renamed): a few stats and one small read per project, so read again
+		if now, ok := discovery.InspectDir(f.Dir); ok {
+			now.Root = f.Root
+			f = now
+		}
 		p := Project{ID: config.RootID(f.Dir), Dir: f.Dir, Files: f.Files, EnvFile: f.EnvFile,
 			Root: f.Root, Name: DefaultName(f.Dir), Status: "unknown"}
 		if e, ok := byDir[f.Dir]; ok {
 			used[f.Dir] = true
 			p.Name, p.DockerName = e.Name, true
 			// Docker remembers the files the containers were created with. Keep them
-			// (they may be a -f set the scan cannot know) unless one is gone: a
-			// renamed docker-compose.yml → compose.yml would otherwise leave the
-			// project pointing at a file that no longer exists.
-			if files := splitFiles(e.ConfigFiles); allExist(files) {
+			// (they may be a -f set the scan cannot know) unless one is gone (a
+			// renamed docker-compose.yml → compose.yml) or .env names the files with
+			// COMPOSE_FILE: that is what `docker compose` itself would use, and a
+			// failed or older up must not override it.
+			if files := splitFiles(e.ConfigFiles); !f.FromEnv && allExist(files) {
 				p.Files = files
 			}
 			p.Running, p.Total, p.Status = parseStatus(e.Status)

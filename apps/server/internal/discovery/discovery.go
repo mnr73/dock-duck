@@ -17,6 +17,8 @@ type Found struct {
 	Files   []string `json:"files"`              // absolute, in Compose merge order
 	EnvFile string   `json:"env_file,omitempty"` // <dir>/.env when it exists
 	Root    string   `json:"root"`
+	// FromEnv: Files come from COMPOSE_FILE in <dir>/.env, the user's explicit choice.
+	FromEnv bool `json:"-"`
 }
 
 // Candidate file names in Compose's own precedence order for the base file.
@@ -133,7 +135,7 @@ func envComposeFiles(dir string) []string {
 
 func inspectDir(dir string) (Found, bool) {
 	if files := envComposeFiles(dir); len(files) > 0 {
-		return Found{Dir: dir, Files: files, EnvFile: filepath.Join(dir, ".env")}, true
+		return Found{Dir: dir, Files: files, EnvFile: filepath.Join(dir, ".env"), FromEnv: true}, true
 	}
 	for _, base := range baseNames {
 		if !isFile(filepath.Join(dir, base)) {

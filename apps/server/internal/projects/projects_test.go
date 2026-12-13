@@ -100,3 +100,30 @@ func TestListPrefersScannedFilesWhenDockersAreGone(t *testing.T) {
 		t.Errorf("existing docker files must be kept: %+v", p.Files)
 	}
 }
+
+// COMPOSE_FILE in .env decides, even when Docker remembers another (existing) set,
+// and an .env edited after the scan is seen without a rescan.
+func TestListComposeFileFromEnvWins(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "app")
+	_ = os.MkdirAll(dir, 0o755)
+	for _, n := range []string{"compose.yml", "compose.dev.yml"} {
+		_ = os.WriteFile(filepath.Join(dir, n), []byte("services: {}"), 0o644)
+	}
+	st, _ := config.Open(filepath.Join(t.TempDir(), "c.json"))
+	_ = st.Update(func(c *config.Config) error { c.Roots = []config.Root{{ID: "r", Path: root}}; return nil })
+	ls := `[{"Name":"app","Status":"created(1)","ConfigFiles":"` + filepath.Join(dir, "compose.yml") + `"}]`
+	r := dockercli.RunnerFunc(func(_ context.Context, a ...string) ([]byte, error) { return []byte(ls), nil })
+	svc := &Service{Docker: r, Store: st}
+	got, _ := svc.List(context.Background(), "default")
+	if len(got[0].Files) != 1 {
+		t.Fatalf("no .env yet: docker's files: %+v", got[0].Files)
+	}
+	// .env written after the scan
+	_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("COMPOSE_FILE=compose.yml:compose.dev.yml\n"), 0o644)
+	got, _ = svc.List(context.Background(), "default")
+	want := []string{filepath.Join(dir, "compose.yml"), filepath.Join(dir, "compose.dev.yml")}
+	if p := got[0]; len(p.Files) != 2 || p.Files[0] != want[0] || p.Files[1] != want[1] || p.Root == "" {
+		t.Errorf("COMPOSE_FILE must win: %+v", p)
+	}
+}
