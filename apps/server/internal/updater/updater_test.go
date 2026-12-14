@@ -262,3 +262,14 @@ func TestGitHubErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestDisabledRefusesToInstallButStillSaysWhy(t *testing.T) {
+	u := &Updater{Version: "v0.3.0", Exe: filepath.Join(t.TempDir(), "dockduck"), Disabled: "update it with the package"}
+	ok, why := u.canInstall()
+	if ok || why != "update it with the package" {
+		t.Fatalf("canInstall = %v, %q", ok, why)
+	}
+	if _, err := u.Install(context.Background()); err == nil || !strings.Contains(err.Error(), "package") {
+		t.Fatalf("Install must refuse with the reason, got %v", err)
+	}
+}

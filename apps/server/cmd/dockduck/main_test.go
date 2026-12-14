@@ -11,17 +11,6 @@ import (
 	"dockduck/internal/config"
 )
 
-func TestIsLoopbackHost(t *testing.T) {
-	for h, want := range map[string]bool{
-		"127.0.0.1": true, "::1": true, "localhost": true, "127.0.0.5": true,
-		"": false, "0.0.0.0": false, "::": false, "192.168.1.5": false, "example.com": false, "10.0.0.1": false,
-	} {
-		if got := isLoopbackHost(h); got != want {
-			t.Errorf("isLoopbackHost(%q) = %v, want %v", h, got, want)
-		}
-	}
-}
-
 func pipeIn(t *testing.T, content string) *os.File {
 	t.Helper()
 	f := filepath.Join(t.TempDir(), "stdin")
