@@ -5,6 +5,8 @@ dockduck [--addr HOST:PORT] [--config FILE] [--dev]
 dockduck passwd [--config FILE]
 dockduck update [--check]
 dockduck version
+dockduck-desktop [--config FILE] [--hidden] [--quit-on-close] [--debug]   # the desktop app (install.sh --desktop)
+dockduck-desktop version
 ```
 
 | Flag / command | Meaning |
@@ -15,6 +17,8 @@ dockduck version
 | `passwd` | sets or resets the password; reads the terminal, or the first stdin line when piped. Does not ask for the old one. A running server ends all sessions within a second |
 | `update` | installs the latest release over this binary (checksum verified); `--check` only reports |
 | `version` / `--version` | prints the version |
+
+`dockduck-desktop` runs the same server inside its window on a free loopback port (never the network), shares `config.json` with `dockduck`, hides to the tray when the window is closed, and does not update itself (`GET /update` has `can_install:false` and the `command` to run). `--hidden` is what *start at login* passes.
 
 Exit codes: 0 normal, 1 error, 2 bad arguments.
 

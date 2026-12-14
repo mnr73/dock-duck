@@ -21,8 +21,10 @@ Pushing the tag runs `.github/workflows/release.yml`:
 
 1. lint and tests,
 2. builds the web UI and embeds it,
-3. `scripts/build-release.sh` makes `dockduck_<version>_<os>_<arch>.tar.gz` for linux and darwin, amd64 and arm64, plus `checksums.txt`,
+3. installs GTK 4 and WebKitGTK 6 headers, then `DESKTOP=1 scripts/build-release.sh` makes `dockduck_<version>_<os>_<arch>.tar.gz` for linux and darwin, amd64 and arm64, **plus `dockduck-desktop_<version>_linux_amd64.tar.gz`** (the desktop app, with its menu entry and icon under `share/`), and one `checksums.txt` for all of them,
 4. publishes one GitHub release for the tag.
+
+The desktop archive is linux/amd64 only because the window links GTK and WebKit and cannot be cross-compiled. The job fails if the archive is missing, so a release never ships without it.
 
 A tag with a `-` (`v0.2.0-rc1`) becomes a **prerelease**. The installer and the in-app updater ignore prereleases, so use one to try a build first.
 

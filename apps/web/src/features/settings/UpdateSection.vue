@@ -5,6 +5,7 @@ import { IconDownload, IconRefresh } from "@/icons";
 
 import Alert from "@/components/ui/Alert.vue";
 import Btn from "@/components/ui/Btn.vue";
+import CommandBlock from "@/components/ui/CommandBlock.vue";
 
 import { errorMessage } from "@/api/client";
 import type { UpdateStatus } from "@/api/types";
@@ -144,13 +145,22 @@ async function install() {
             </p>
           </div>
           <Btn
+            v-if="status.can_install"
             variant="primary"
             :loading="installing"
-            :disabled="!status.can_install"
             @click="install"
           >
             <IconDownload class="size-3.5" /> Update to {{ status.latest }}
           </Btn>
+        </div>
+        <div
+          v-if="!status.can_install && status.command"
+          class="flex flex-col gap-1.5"
+        >
+          <p class="text-[12px] text-muted">
+            Run this in a terminal, then start DockDuck again:
+          </p>
+          <CommandBlock :command="status.command" />
         </div>
         <pre
           v-if="status.notes"

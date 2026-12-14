@@ -4,6 +4,35 @@ export interface Health {
     ok: boolean;
     version: string;
     home: string;
+    /** "server": the dockduck binary and a browser; "desktop": the app with its own window */
+    mode: "server" | "desktop";
+}
+
+export interface About {
+    name: string;
+    version: string;
+    mode: "server" | "desktop";
+    author: string;
+    license: string;
+    repo: string;
+    releases: string;
+    issues: string;
+    docs: string;
+    os: string;
+    arch: string;
+    go: string;
+    /** where the server answers */
+    listen: string;
+    /** the command that installs and updates this kind of build */
+    update_command: string;
+    config_path: string;
+    /** desktop only: gtk, webkit, display, desktop */
+    runtime: Record<string, string>;
+}
+
+export interface DesktopSettings {
+    /** the desktop session starts DockDuck at login */
+    autostart: boolean;
 }
 
 export interface ContextInfo {
@@ -334,6 +363,8 @@ export interface UpdateStatus {
     reason?: string;
     /** a service manager restarts DockDuck after an update */
     managed: boolean;
+    /** what to run in a terminal to update this installation */
+    command: string;
     /** set instead of the rest once an update is on disk and a restart is pending */
     installed?: string;
 }

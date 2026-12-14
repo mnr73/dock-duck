@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=DockDuck
+GenericName=Docker Compose manager
+Comment=Docker Compose projects, scripts and git, in one window
+Exec=@EXEC@
+Icon=dockduck
+Terminal=false
+Categories=Development;
+Keywords=docker;compose;containers;git;scripts;
+StartupNotify=true
+StartupWMClass=io.github.mnr73.dockduck

@@ -24,6 +24,13 @@ It must be inside a root (Roots page), within the scan depth (Settings), and con
 ## Environment tab shows "hidden"
 That is a secret; press Reveal. A hidden value is never saved over the real one.
 
+## Desktop app
+- **The installer says the app "does not start here":** GTK 4 or WebKitGTK 6 is missing. `sudo apt install libgtk-4-1 libwebkitgtk-6.0-4` (Fedora `gtk4 webkitgtk6.0`, Arch `gtk4 webkitgtk-6.0`). On a server use the web build (no `--desktop`).
+- **No window after "Start at login":** it starts hidden in the tray on purpose. Click the tray icon, or run `dockduck-desktop` (a second launch shows the window that is already running).
+- **Start at login switch is off but the app still starts:** another autostart entry (your desktop's own) exists; remove it there. DockDuck manages only `~/.config/autostart/io.github.mnr73.dockduck.desktop`.
+- **A link or Copy does nothing:** links to other sites open in the system browser through `xdg-open`; install it (`xdg-utils`).
+- **Settings -> Updates has no Update button:** by design in the desktop app; it shows the command to run in a terminal.
+
 ## Updates
 - `no release found`: the repository has no stable release yet (prereleases are ignored).
 - `not writable`: run the install command or `dockduck update` with sudo, or `chown` the binary to the service user.

@@ -23,10 +23,15 @@ import (
 	"dockduck/internal/updater"
 )
 
-// Info is static build/runtime metadata exposed by /api/v1/health.
+// Info is static build/runtime metadata exposed by /api/v1/health and /api/v1/about.
 type Info struct {
 	Version string
 	Home    string // user's home dir, lets the UI shorten paths to ~/…
+	// Mode is "server" (the dockduck binary, a browser is the window) or "desktop" (its own window).
+	Mode string
+	Addr string // where the server listens
+	// Runtime adds facts only the host knows (the desktop window's GTK and WebKit versions).
+	Runtime func() map[string]string
 }
 
 // Deps are the services the API exposes. Nil services leave their routes unregistered.
@@ -50,6 +55,7 @@ type Deps struct {
 	Packages   *packages.Service   // repositories and their scripts; nil = no /packages routes
 	Git        *gitrepo.Service    // git repositories under the roots; nil = no /git routes
 	Restart    func()              // asks the process to restart after an update
+	Desktop    Desktop             // settings of the desktop window (start at login); nil = not the desktop app
 	// SystemTerminal overrides native-terminal detection (tests).
 	SystemTerminal func() *terminal.SystemTerminal
 }
@@ -63,8 +69,10 @@ func New(d Deps) http.Handler {
 		registerAuth(mux, d.Auth)
 	}
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, r *http.Request) {
-		WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "version": info.Version, "home": info.Home})
+		WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "version": info.Version, "home": info.Home, "mode": info.mode()})
 	})
+	registerAbout(mux, d)
+	registerDesktop(mux, d)
 	// Unknown API/WebSocket paths must be a real 404, never the SPA's index.html:
 	// a WebSocket handshake answered with HTML just hangs in "connecting" (this is
 	// what an outdated dev backend looked like to the log viewer).

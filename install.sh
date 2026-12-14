@@ -8,6 +8,8 @@
 #   --dir PATH         install into PATH (default: /usr/local/bin if writable or via sudo, else ~/.local/bin)
 #   --service          also install and start a systemd service (Linux, needs sudo)
 #   --user NAME        user the service runs as (default: the current user; must be in the docker group)
+#   --desktop          install the desktop app (its own window, tray, menu entry; Linux only, needs
+#                      GTK 4 and WebKitGTK 6) instead of the web server. Run again to update it.
 #
 # The download is verified against the release's checksums.txt before anything is installed.
 set -eu
@@ -16,6 +18,7 @@ REPO="mnr73/dock-duck"
 VERSION=""
 DIR=""
 SERVICE=0
+DESKTOP=0
 RUN_USER="$(id -un)"
 
 while [ $# -gt 0 ]; do
@@ -24,7 +27,8 @@ while [ $# -gt 0 ]; do
     --dir) DIR="${2:?--dir needs a value}"; shift 2 ;;
     --service) SERVICE=1; shift ;;
     --user) RUN_USER="${2:?--user needs a value}"; shift 2 ;;
-    -h|--help) sed -n '2,13p' "$0" 2>/dev/null || true; exit 0 ;;
+    --desktop) DESKTOP=1; shift ;;
+    -h|--help) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -64,29 +68,44 @@ if [ -z "$VERSION" ]; then
 fi
 case "$VERSION" in v[0-9]*.[0-9]*.[0-9]*) ;; *) die "bad version: $VERSION" ;; esac
 
+if [ "$DESKTOP" = 1 ]; then
+  [ "$OS" = linux ] || die "--desktop is only for Linux"
+  [ "$SERVICE" = 0 ] || die "--desktop and --service do not go together: the desktop app is not a server"
+fi
+
 # ---- destination
 if [ -z "$DIR" ]; then
   if [ -w /usr/local/bin ] || [ "$(id -u)" = 0 ]; then DIR=/usr/local/bin
   elif command -v sudo >/dev/null 2>&1 && [ "$SERVICE" = 1 ]; then DIR=/usr/local/bin
   else DIR="$HOME/.local/bin"; fi
 fi
-TARGET="$DIR/dockduck"
+
+# what is installed: the server (`dockduck`) or the desktop app (`dockduck-desktop`)
+if [ "$DESKTOP" = 1 ]; then
+  PROG=dockduck-desktop
+  NAME="dockduck-desktop_${VERSION#v}_${OS}_${ARCH}.tar.gz"
+  LABEL="DockDuck desktop"
+else
+  PROG=dockduck
+  NAME="dockduck_${VERSION#v}_${OS}_${ARCH}.tar.gz"
+  LABEL="DockDuck"
+fi
+TARGET="$DIR/$PROG"
 
 CURRENT=""
 if [ -x "$TARGET" ]; then CURRENT="$("$TARGET" version 2>/dev/null || true)"; fi
 if [ "$CURRENT" = "$VERSION" ]; then
-  say "DockDuck $VERSION is already installed at $TARGET"
+  say "$LABEL $VERSION is already installed at $TARGET"
   [ "$SERVICE" = 1 ] || exit 0
 fi
 
 # ---- download and verify
-NAME="dockduck_${VERSION#v}_${OS}_${ARCH}.tar.gz"
 BASE="https://github.com/$REPO/releases/download/$VERSION"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 if [ "$CURRENT" != "$VERSION" ]; then
-  say "Downloading DockDuck $VERSION ($OS/$ARCH)..."
+  say "Downloading $LABEL $VERSION ($OS/$ARCH)..."
   fetch "$BASE/$NAME" "$TMP/$NAME" || die "download failed: $BASE/$NAME"
   fetch "$BASE/checksums.txt" "$TMP/checksums.txt" || die "could not download checksums.txt"
 
@@ -97,9 +116,16 @@ if [ "$CURRENT" != "$VERSION" ]; then
   [ "$WANT" = "$GOT" ] || die "checksum mismatch: the download is corrupt or was tampered with; nothing was installed"
   say "Checksum OK."
 
-  tar -xzf "$TMP/$NAME" -C "$TMP" dockduck || die "the archive has no dockduck binary"
-  chmod 755 "$TMP/dockduck"
-  "$TMP/dockduck" version >/dev/null 2>&1 || die "the downloaded binary does not run on this system"
+  mkdir -p "$TMP/x"
+  tar -xzf "$TMP/$NAME" -C "$TMP/x" || die "the archive is not valid"
+  [ -f "$TMP/x/$PROG" ] || die "the archive has no $PROG binary"
+  chmod 755 "$TMP/x/$PROG"
+  if ! "$TMP/x/$PROG" version >/dev/null 2>&1; then
+    if [ "$DESKTOP" = 1 ]; then
+      die "the desktop app does not start here: it needs GTK 4 and WebKitGTK 6 (Ubuntu 24.04+: sudo apt install libgtk-4-1 libwebkitgtk-6.0-4; Fedora: sudo dnf install gtk4 webkitgtk6.0; Arch: sudo pacman -S gtk4 webkitgtk-6.0). On a server use the web build instead: leave out --desktop."
+    fi
+    die "the downloaded binary does not run on this system"
+  fi
 
   # install next to the target and rename over it: a running DockDuck keeps working
   SUDO=""
@@ -108,11 +134,31 @@ if [ "$CURRENT" != "$VERSION" ]; then
     command -v sudo >/dev/null 2>&1 || die "$DIR is not writable and sudo is not available; use --dir"
     SUDO="sudo"
   fi
-  $SUDO cp "$TMP/dockduck" "$DIR/.dockduck-new.$$"
-  $SUDO chmod 755 "$DIR/.dockduck-new.$$"
-  $SUDO mv -f "$DIR/.dockduck-new.$$" "$TARGET"
-  if [ -n "$CURRENT" ]; then say "Updated DockDuck $CURRENT -> $VERSION ($TARGET)"
-  else say "Installed DockDuck $VERSION ($TARGET)"; fi
+  $SUDO cp "$TMP/x/$PROG" "$DIR/.$PROG-new.$$"
+  $SUDO chmod 755 "$DIR/.$PROG-new.$$"
+  $SUDO mv -f "$DIR/.$PROG-new.$$" "$TARGET"
+  if [ -n "$CURRENT" ]; then say "Updated $LABEL $CURRENT -> $VERSION ($TARGET)"
+  else say "Installed $LABEL $VERSION ($TARGET)"; fi
+
+  # ---- desktop: the menu entry and the icon, per user (no root needed, and no root-owned files in $HOME)
+  if [ "$DESKTOP" = 1 ]; then
+    DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+    ID="io.github.mnr73.dockduck"
+    [ -f "$TMP/x/share/$ID.desktop" ] || die "the archive has no launcher entry"
+    mkdir -p "$DATA/applications" "$DATA/icons/hicolor/256x256/apps"
+    # Exec must be an absolute path: a menu entry does not see your shell's PATH
+    sed "s|^Exec=.*|Exec=\"$TARGET\"|" "$TMP/x/share/$ID.desktop" > "$DATA/applications/$ID.desktop"
+    cp "$TMP/x/share/dockduck.png" "$DATA/icons/hicolor/256x256/apps/dockduck.png"
+    chmod 644 "$DATA/applications/$ID.desktop" "$DATA/icons/hicolor/256x256/apps/dockduck.png"
+    command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DATA/applications" >/dev/null 2>&1 || true
+    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t "$DATA/icons/hicolor" >/dev/null 2>&1 || true
+    say "Added DockDuck to your applications menu."
+    # a login entry that exists (turned on in Settings) must follow the program if it moved
+    AUTO="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/$ID.desktop"
+    if [ -f "$AUTO" ] && ! grep -qiE '^(Hidden=true|X-GNOME-Autostart-enabled=false)' "$AUTO"; then
+      sed -i "s|^Exec=.*|Exec=\"$TARGET\" --hidden|" "$AUTO"
+    fi
+  fi
 fi
 
 # ---- service (Linux)
@@ -159,11 +205,18 @@ fi
 case ":$PATH:" in *":$DIR:"*) ;; *) say "Note: $DIR is not in your PATH. Add it, or run $TARGET directly." ;; esac
 say ""
 say "Next:"
-if [ "$SERVICE" = 1 ]; then
+if [ "$DESKTOP" = 1 ]; then
+  say "  Open DockDuck from your applications menu, or run: $PROG"
+  say "  It needs GTK 4 and WebKitGTK 6 (Ubuntu 24.04+: sudo apt install libgtk-4-1 libwebkitgtk-6.0-4;"
+  say "  Fedora: sudo dnf install gtk4 webkitgtk6.0;  Arch: sudo pacman -S gtk4 webkitgtk-6.0)."
+  say "  Start at login is in Settings > Desktop (off until you turn it on)."
+  say "  Update later: run this same command again."
+elif [ "$SERVICE" = 1 ]; then
   say "  Open http://127.0.0.1:9473  (set a password in Settings, or: dockduck passwd)"
   say "  To reach it from other machines, put it behind a TLS reverse proxy: https://mnr73.github.io/dock-duck/server/"
+  say "  Update later: run this installer again, or use Settings > Updates."
 else
   say "  dockduck                 # starts on http://127.0.0.1:9473"
   say "  dockduck passwd          # set a login password (required to listen on a network address)"
+  say "  Update later: run this installer again, or use Settings > Updates."
 fi
-say "  Update later: run this installer again, or use Settings > Updates."

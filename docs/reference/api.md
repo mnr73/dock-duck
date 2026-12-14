@@ -20,6 +20,8 @@ The full list of endpoints, request and response shapes is in the repository:
 
 Without a password and on loopback the API is open (no cookie needed), as before.
 
+`GET /api/v1/health` also says which build answers (`"mode": "server"` or `"desktop"`), `GET /api/v1/about` returns the version, the links and, in the desktop app, the GTK and WebKit it runs on, and `GET`/`PUT /api/v1/desktop` (desktop app only, 404 in the web server) reads and sets *start at login*. In the desktop app the server listens on a random local port, so scripts need that port; use the web server (`dockduck`) for scripting.
+
 ## Packages
 
 Everything under `/api/v1/packages` answers `403 packages_disabled` until the feature is turned on (`PUT /api/v1/settings {"packages_enabled": true}`), and needs the session and CSRF token like any other route. A client names a script only by the ids of the last scan; the server builds the command itself, so a request can never carry one.

@@ -66,6 +66,14 @@ export { default as IconFolderAdd } from "~icons/lucide/folder-plus";
 /** Registry credentials */
 export { default as IconRegistry } from "~icons/lucide/key-round";
 export { default as IconSettings } from "~icons/lucide/settings";
+/** About DockDuck: version, repository, license */
+export { default as IconAbout } from "~icons/lucide/info";
+/** The GitHub repository */
+export { default as IconGithub } from "~icons/lucide/github";
+/** The documentation */
+export { default as IconDocs } from "~icons/lucide/book-open";
+/** Report a problem */
+export { default as IconBug } from "~icons/lucide/bug";
 /** Compose service */
 export { default as IconService } from "~icons/lucide/box";
 /** A running container instance */

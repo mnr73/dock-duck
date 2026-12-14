@@ -70,6 +70,8 @@ type Status struct {
 	Reason     string `json:"reason,omitempty"`
 	// Managed is true when a service manager (systemd) will restart us after an update.
 	Managed bool `json:"managed"`
+	// Command is what to run in a terminal to update this installation.
+	Command string `json:"command"`
 }
 
 // Updater talks to GitHub and to the file system.
@@ -81,7 +83,18 @@ type Updater struct {
 	Exe  string
 	OS   string // default runtime.GOOS
 	Arch string // default runtime.GOARCH
+	// Disabled, when not empty, makes this build refuse to install and say why (checks still work):
+	// the desktop app is updated by running the installer, not by replacing its own file.
+	Disabled string
+	// Command overrides InstallCommand in the status (the desktop installer needs `--desktop`).
+	Command string
 }
+
+// InstallCommand installs and updates the command-line build; the same line is on the docs site.
+const InstallCommand = "curl -fsSL https://mnr73.github.io/dock-duck/install.sh | sh"
+
+// DesktopInstallCommand does the same for the desktop build.
+const DesktopInstallCommand = "curl -fsSL https://mnr73.github.io/dock-duck/install.sh | sh -s -- --desktop"
 
 // EnvAPI points the updater at another GitHub-compatible API (a mirror, or a test
 // server). It is read once at start-up from the process environment, so only
@@ -241,6 +254,9 @@ func Newer(latest, current string) bool {
 
 // canInstall says whether this process may replace its own binary.
 func (u *Updater) canInstall() (bool, string) {
+	if u.Disabled != "" {
+		return false, u.Disabled
+	}
 	if _, ok := parse(u.Version); !ok {
 		return false, ErrDevBuild.Error()
 	}
@@ -270,7 +286,10 @@ func Managed() bool { return os.Getenv("INVOCATION_ID") != "" }
 
 // Check compares the running version with the latest release.
 func (u *Updater) Check(ctx context.Context) (Status, error) {
-	st := Status{Current: u.Version, Managed: Managed()}
+	st := Status{Current: u.Version, Managed: Managed(), Command: u.Command}
+	if st.Command == "" {
+		st.Command = InstallCommand
+	}
 	st.CanInstall, st.Reason = u.canInstall()
 	rel, err := u.Latest(ctx)
 	if err != nil {

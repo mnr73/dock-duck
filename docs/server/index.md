@@ -1,5 +1,7 @@
 # Run it on a server
 
+This page is for the **web server** build. The [desktop app](/guide/install#one-command-the-desktop-app) is for your own computer: it needs a screen and does not listen on the network.
+
 DockDuck on a server gives you the same GUI for the compose projects there. Three things to set up: the binary, a service that keeps it running, and a safe way in.
 
 ::: danger Docker access is root access

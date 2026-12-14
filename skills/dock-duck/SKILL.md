@@ -1,7 +1,7 @@
 ---
 name: dock-duck
 description: Use when installing, running, updating or troubleshooting DockDuck, the web GUI for Docker Compose projects and the scripts of your repositories.
-version: 0.3.0
+version: 0.4.0
 license: MIT
 ---
 
@@ -32,7 +32,16 @@ dockduck                  # http://127.0.0.1:9473
 dockduck update           # or: Settings -> Updates
 ```
 
-Linux and macOS, amd64 and arm64 only. The installer verifies the download's SHA-256 against the release's `checksums.txt` and refuses on mismatch. Updating never happens on its own: only on `dockduck update`, the installer, or the Settings button.
+**Desktop app** (the same program in its own window, tray and menu entry; Linux 64-bit Intel/AMD only, needs GTK 4 and WebKitGTK 6):
+
+```sh
+curl -fsSL https://mnr73.github.io/dock-duck/install.sh | sh -s -- --desktop    # install, and update by running it again
+dockduck-desktop            # or the menu entry; --hidden starts in the tray; --quit-on-close
+```
+
+It is a separate install from the web server (`dockduck`); both share `~/.config/dockduck/config.json`. It never updates itself: *Settings -> Updates* and *About* show the command above (`can_install` is false on purpose). Closing the window hides it (terminals and scripts keep running; the tray icon or a second launch brings it back, tray *Quit* ends it). Start at login is **off by default** and lives in *Settings -> Desktop* (it writes `~/.config/autostart/io.github.mnr73.dockduck.desktop`; `Hidden=true` there counts as off). Do not offer the desktop build for a server: it needs a display.
+
+Linux and macOS, amd64 and arm64 only (the desktop app: linux/amd64). The installer verifies the download's SHA-256 against the release's `checksums.txt` and refuses on mismatch. Updating never happens on its own: only on `dockduck update`, the installer, or the Settings button.
 
 ## Rules that surprise people
 

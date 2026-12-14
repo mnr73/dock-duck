@@ -16,3 +16,20 @@ jobs:
       - run: make lint
       - run: make test
       - run: make build
+
+  # the desktop window (Wails) compiles with GTK 4 + WebKitGTK 6; `make build` above stays free of both
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 12 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm }
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.26.x", check-latest: true, cache-dependency-path: apps/server/go.mod }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: make web
+      - run: cd apps/server && go vet -tags desktop ./cmd/dockduck-desktop ./internal/desktop && go build -tags desktop -o /dev/null ./cmd/dockduck-desktop
