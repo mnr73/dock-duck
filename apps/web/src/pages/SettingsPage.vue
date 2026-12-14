@@ -12,6 +12,7 @@ import Switch from "@/components/ui/Switch.vue";
 
 import AccountSection from "@/features/auth/AccountSection.vue";
 import PageHeader from "@/features/layout/PageHeader.vue";
+import DesktopSection from "@/features/settings/DesktopSection.vue";
 import GitSection from "@/features/settings/GitSection.vue";
 import PackagesSection from "@/features/settings/PackagesSection.vue";
 import ScanDepthField from "@/features/settings/ScanDepthField.vue";
@@ -25,6 +26,7 @@ import { useContextsStore } from "@/stores/contexts";
 import { usePackagesStore } from "@/stores/packages";
 import { ACCENTS, type Density, usePrefsStore } from "@/stores/prefs";
 import { useProjectsStore } from "@/stores/projects";
+import { useSystemStore } from "@/stores/system";
 import { type UserChoice, useTerminalsStore } from "@/stores/terminals";
 
 const theme = useTheme();
@@ -33,6 +35,7 @@ const terminals = useTerminalsStore();
 const contexts = useContextsStore();
 const projects = useProjectsStore();
 const server = useServerSettings();
+const system = useSystemStore();
 
 onMounted(() => {
   server.load();
@@ -297,6 +300,8 @@ async function saveDepth(depth: number) {
           />
         </SettingsRow>
       </SettingsSection>
+
+      <DesktopSection v-if="system.isDesktop" />
 
       <AccountSection />
 

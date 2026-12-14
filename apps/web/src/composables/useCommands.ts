@@ -3,6 +3,7 @@ import { type ComputedRef, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import {
+    IconAbout,
     IconBuild,
     IconCompose,
     IconContext,
@@ -114,6 +115,20 @@ export function useCommands(): ComputedRef<Command[]> {
                 icon: IconRegistry,
                 keywords: ["docker login", "hub", "sign in"],
                 run: go("/registries"),
+            },
+            {
+                id: "go-about",
+                title: "About DockDuck",
+                group: "Go to",
+                icon: IconAbout,
+                keywords: [
+                    "version",
+                    "github",
+                    "repository",
+                    "license",
+                    "update",
+                ],
+                run: go("/about"),
             },
             {
                 id: "go-settings",

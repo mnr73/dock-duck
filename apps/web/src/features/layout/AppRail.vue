@@ -4,6 +4,7 @@ import { type Component, computed } from "vue";
 import { useRoute } from "vue-router";
 
 import {
+  IconAbout,
   IconContext,
   IconFolder,
   IconFolderGit,
@@ -98,6 +99,7 @@ const ITEMS: Partial<Record<WorkspaceId, RailItem[]>> = {
 
 const items = computed(() => ITEMS[workspaces.currentId] ?? ITEMS.docker!);
 const settingsActive = computed(() => under(route.path, "/settings"));
+const aboutActive = computed(() => under(route.path, "/about"));
 
 const ACTIVE =
   "bg-accent text-accent-fg shadow-sm before:absolute before:top-1.5 before:bottom-1.5 before:-left-2 before:w-[3px] before:rounded-r before:bg-accent";
@@ -141,13 +143,26 @@ const IDLE = "text-muted hover:bg-hover hover:text-fg";
         <component :is="it.icon" class="size-[18px]" />
       </a>
     </RouterLink>
+    <RouterLink v-slot="{ href, navigate }" to="/about" custom>
+      <a
+        :href="href"
+        aria-label="About DockDuck"
+        title="About DockDuck"
+        :aria-current="aboutActive ? 'page' : undefined"
+        class="relative mt-auto grid size-9 place-items-center rounded-lg transition-colors"
+        :class="aboutActive ? ACTIVE : IDLE"
+        @click="navigate"
+      >
+        <IconAbout class="size-[18px]" />
+      </a>
+    </RouterLink>
     <RouterLink v-slot="{ href, navigate }" to="/settings" custom>
       <a
         :href="href"
         aria-label="Settings"
         title="Settings"
         :aria-current="settingsActive ? 'page' : undefined"
-        class="relative mt-auto grid size-9 place-items-center rounded-lg transition-colors"
+        class="relative grid size-9 place-items-center rounded-lg transition-colors"
         :class="settingsActive ? ACTIVE : IDLE"
         @click="navigate"
       >

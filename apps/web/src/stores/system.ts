@@ -12,6 +12,8 @@ export const useSystemStore = defineStore("system", () => {
 
     const home = computed(() => health.value?.home ?? "");
     const version = computed(() => health.value?.version ?? "");
+    /** the app with its own window (not a browser tab) */
+    const isDesktop = computed(() => health.value?.mode === "desktop");
 
     async function load() {
         try {
@@ -24,5 +26,5 @@ export const useSystemStore = defineStore("system", () => {
 
     const short = (p: string) => shortPath(p, home.value);
 
-    return { health, serverDown, home, version, load, short };
+    return { health, serverDown, home, version, isDesktop, load, short };
 });
