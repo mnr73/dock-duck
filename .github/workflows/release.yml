@@ -27,7 +27,18 @@ jobs:
       - run: make lint
       - run: make test
       - run: make web
-      - run: scripts/build-release.sh "${GITHUB_REF_NAME}"
+      # the desktop window needs GTK 4 + WebKitGTK 6 to build; ubuntu-latest (24.04) has them as packages.
+      # It is linux/amd64 only and goes into the same release as dockduck-desktop_<version>_linux_amd64.tar.gz
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: DESKTOP=1 scripts/build-release.sh "${GITHUB_REF_NAME}"
+      - name: The desktop archive is in the release set
+        run: |
+          set -e
+          ls dist
+          test -f "dist/dockduck-desktop_${GITHUB_REF_NAME#v}_linux_amd64.tar.gz"
+          grep -q "dockduck-desktop_${GITHUB_REF_NAME#v}_linux_amd64.tar.gz" dist/checksums.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
