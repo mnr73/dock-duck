@@ -90,10 +90,17 @@ Everything under `/api/` and `/ws/` except `/api/v1/health` and `/api/v1/auth/*`
 | POST | `/projects/{id}/terminals/system` | same body; opens the system terminal (loopback only) |
 | WS | `/ws/v1/terminals/{id}` | server: TEXT `{"type":"attached","replay":N}`, then one BINARY replay frame, then BINARY output; TEXT `{"type":"exit","code"}` / `taken` / `slow` / `gone`. client: BINARY keyboard bytes, TEXT `{"type":"resize","cols","rows"}` |
 
+## About and the desktop app
+| | |
+|---|---|
+| `GET /health` | `{ok, version, home, mode}`; `mode` is `server` or `desktop` |
+| `GET /about` | `{name, version, mode, author, license, repo, releases, issues, docs, os, arch, go, listen, config_path, update_command, runtime{}}`; `runtime` is empty for the web server and holds `gtk`, `webkit`, `display`, `desktop` in the desktop app |
+| `GET /desktop`, `PUT /desktop` | **desktop app only** (404 in the web server). `{autostart}`; the PUT body is `{autostart: bool}` and writes or removes `~/.config/autostart/io.github.mnr73.dockduck.desktop` (the file is the source of truth; an entry the desktop marks `Hidden=true` reads as off). 500 `autostart_failed` |
+
 ## Update
 | | |
 |---|---|
-| `GET /update[?refresh=1]` | `{current, latest, available, url, notes, date, can_install, reason?, managed}`; cached 2 min; once an update is installed: `{installed, current}`; 502 `update_check_failed` if GitHub cannot be reached |
+| `GET /update[?refresh=1]` | `{current, latest, available, url, notes, date, can_install, reason?, managed, command}`; `command` is what to run in a terminal (`install.sh | sh`, or `... | sh -s -- --desktop` in the desktop app, which never installs by itself: `can_install` is false with a reason); cached 2 min; once an update is installed: `{installed, current}`; 502 `update_check_failed` if GitHub cannot be reached |
 | `POST /update/install` | downloads, verifies the checksum and replaces the binary, answers `{installed, restart: "self"|"service"}`, then the process restarts; 422 `update_failed` (dev build, not writable, checksum mismatch, already latest), 409 if one was already installed |
 
 ## Packages

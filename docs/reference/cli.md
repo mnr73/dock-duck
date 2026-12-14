@@ -29,6 +29,25 @@ Sets or resets the login password. It reads from the terminal, or the first line
 
 Installs the latest release over this binary (checksum verified). `--check` only reports. A running server keeps its old code until restarted; the Settings page restarts it for you.
 
+## `dockduck-desktop`
+
+The desktop app: the same server, run inside the window's own process on a free local port. It is installed with `install.sh --desktop` (see [Install](/guide/install)); it is not a server and never listens on the network.
+
+```
+dockduck-desktop [--config FILE] [--hidden] [--quit-on-close] [--debug]
+dockduck-desktop version
+```
+
+| Flag | Meaning |
+|---|---|
+| `--config` | Settings file. Default is the same `~/.config/dockduck/config.json` as `dockduck`, so roots and settings are shared |
+| `--hidden` | Start in the tray without opening the window (what *start at login* uses) |
+| `--quit-on-close` | Closing the window quits, instead of hiding it to the tray |
+| `--debug` | Debug logs |
+| `version` | Print the version and exit |
+
+Starting it a second time shows the window of the one already running. It does not update itself: the update command is in *Settings → Updates* and *About*.
+
 ## Environment variables
 
 | Variable | Meaning |

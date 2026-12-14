@@ -11,8 +11,11 @@ Changes save as you make them.
 | Git | *Allow changes to repositories* (off by default; reading is always on), the base branch for *behind · ahead*, and what git sees on this machine: version, the identity commits get, the ssh agent and key names, known hosts | on the server |
 | Terminal | Default shell, user, font size | this browser |
 | Behavior | Confirm before compose down, toasts for finished operations | this browser |
+| Desktop | *Start DockDuck when I log in* (off by default; only in the desktop app) | your desktop session (`~/.config/autostart`) |
 | Login | Set or change the password, sign out | on the server |
-| Updates | Check and install a new version | |
+| Updates | Check for a new version; the web server installs it itself, the desktop app shows the command to run | |
+
+**About** (the *i* icon above the gear) shows the version, whether this is the web server or the desktop app, the author, the license, and links to the source code, the releases, the documentation and the issue tracker. For the desktop app it also shows the GTK and WebKitGTK it runs on, and everywhere it shows the command that updates this installation.
 
 *Also switch the docker CLI* is off by default: DockDuck uses its own selected context and does not change what `docker context show` says in your terminal unless you turn it on.
 

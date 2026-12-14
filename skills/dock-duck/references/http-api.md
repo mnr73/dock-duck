@@ -23,7 +23,9 @@ curl -b jar -X POST -H "X-CSRF-Token: $CSRF" $B/api/v1/projects/<id>/actions/res
 | Ports | `GET /ports` |
 | Registries | `GET /registries`, `POST /registries/login|logout` |
 | Settings | `GET|PUT /settings` (partial: `default_context`, `sync_cli`, `scan_depth`) |
-| Update | `GET /update[?refresh=1]`, `POST /update/install` |
+| Update | `GET /update[?refresh=1]` (`command` = what to run), `POST /update/install` (422 in the desktop app) |
+| About | `GET /about` (version, `mode` server/desktop, links, `update_command`, `runtime`), `GET /health` has `mode` too |
+| Desktop app only | `GET /desktop`, `PUT /desktop {autostart}` (404 in the web server) |
 | Live events | WebSocket `/ws/v1/events` |
 
 Full contract: https://github.com/mnr73/dock-duck/blob/main/doc/05-api.md

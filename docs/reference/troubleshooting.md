@@ -33,5 +33,20 @@ The binary is in a folder your user cannot write. Update from a shell with `sudo
 ## After updating from Settings DockDuck did not come back
 Run it again (`dockduck`). Under systemd make sure the unit has `Restart=always` ([systemd](/server/systemd)).
 
+## Desktop app: the installer says the app "does not start here"
+GTK 4 or WebKitGTK 6 is missing. Install them (`sudo apt install libgtk-4-1 libwebkitgtk-6.0-4`; Fedora `sudo dnf install gtk4 webkitgtk6.0`; Arch `sudo pacman -S gtk4 webkitgtk-6.0`) and run the install command again. On a server (no screen) install the web server instead: leave out `--desktop`.
+
+## Desktop app: no window after turning on "start at login"
+It starts hidden in the tray on purpose. Click the tray icon, or run `dockduck-desktop` (a second launch shows the window that is already open). On GNOME the tray icon needs the AppIndicator extension.
+
+## Desktop app: the taskbar shows a "W" instead of the duck
+The app was started without being installed, so the desktop has no launcher to take the icon from. Install it with `install.sh --desktop`, which adds the menu entry and the icon.
+
+## Desktop app: Settings → Updates has no Update button
+By design: the window cannot replace the file it runs from. It shows the command to run in a terminal instead (the same install command with `--desktop`), then open DockDuck again.
+
+## Desktop app: a link or Copy does nothing
+Links to other sites open in your default browser through `xdg-open` (package `xdg-utils`). Copy uses the browser engine's clipboard; if it refuses, report it with your desktop and whether it is Wayland or X11 (About shows both).
+
 ## Reporting a problem
 Open an issue at <https://github.com/mnr73/dock-duck/issues> with the output of `dockduck version`, your OS, and the log (`journalctl -u dockduck` or the terminal output).
